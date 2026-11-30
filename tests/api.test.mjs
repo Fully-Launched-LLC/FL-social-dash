@@ -285,10 +285,25 @@ chk("invite-editor: a client's login can't become an editor (and nothing is save
   const q = c.find(x => x.url.includes("/rest/v1/social_videos"));
   chk("notify-film: only this client's videos", q && q.url.includes("client_id=eq." + C1), q && q.url);
   const m = JSON.parse(c.find(x => x.url.startsWith("https://api.resend.com")).body);
-  chk("notify-film: sent to the contact, counts only the To film videos", r.status === 200 && r.body.count === 3 && m.to[0] === "pat@newco.test" && m.subject === "You have 3 videos ready to film", [r.body, m.subject]);
-  chk("notify-film: branded, greets by name, lists each video with its film-by day, button to the portal", m.html.includes("/assets/motion/email-logo.gif") && m.html.includes("Hi Pat,") && m.html.includes("ready to film in your Fully Social portal") && m.html.includes("20 hours of invoices") && m.html.includes("film by Tue, Nov 24") && !m.html.includes("Not sent yet") && !m.html.includes("Banked idea") && !m.html.includes("A LinkedIn post") && m.html.includes('href="https://social.fullylaunched.com/clients/newco"') && m.html.includes(">See what to film<"), m.html.length);
+  chk("notify-film: sent to the contact, counts only the To film videos", r.status === 200 && r.body.count === 3 && m.to[0] === "pat@newco.test" && m.subject === "Film these 3 videos this week", [r.body, m.subject]);
+  chk("notify-film: branded, greets by name, lists each video with its film-by day, button to the portal", m.html.includes("/assets/motion/email-logo.gif") && m.html.includes("Hi Pat,") && m.html.includes("to film this week") && m.html.includes("20 hours of invoices") && m.html.includes("Tue, Nov 24") && !m.html.includes("Not sent yet") && !m.html.includes("Banked idea") && !m.html.includes("A LinkedIn post") && m.html.includes('href="https://social.fullylaunched.com/clients/newco"') && m.html.includes(">See what to film<"), m.html.length);
   chk("notify-film: plain-text version too", m.text.includes("- AI isn't a chatbot") && m.text.includes("See what to film: https://social.fullylaunched.com/clients/newco"), m.text);
   chk("notify-film: a concierge client's videos default to us", !notifyFilm.toFilm({ status: "to_film", content_type: "video" }, "concierge") && notifyFilm.toFilm({ status: "to_film", content_type: "video" }, "self-serve"));
+  // Tait, 2026-11-30: "Film these 5 this week" (as many as they post a week, late first) and "film these tomorrow".
+  const many = [1, 2, 3, 4, 5, 6, 7].map(i => ({ ...sent, title: "Video " + i, due_to_film: "2026-12-0" + i, post_date: "2026-12-1" + i }));
+  many.push({ ...sent, title: "Missed one", due_to_film: "2026-11-23", post_date: "2026-12-03" });
+  c = world({ ...base, filmVideos: many }); r = await call(notifyFilm, "opTok", { clientId: C1, today: "2026-11-30" });
+  let mm = JSON.parse(c.find(x => x.url.startsWith("https://api.resend.com")).body);
+  chk("notify-film week: 5 a week by default, late one first and marked, + N more", r.body.count === 5 && r.body.more === 3 && mm.subject === "Film these 5 videos this week" && mm.text.indexOf("Missed one (LATE: was due Mon, Nov 23") < mm.text.indexOf("Video 1") && mm.text.includes("Video 1 (film by tomorrow") && !mm.text.includes("Video 5") && mm.text.includes("3 more are waiting"), mm.text);
+  c = world({ ...base, filmVideos: many, clients: base.clients.map(x => x.id === C1 ? { ...x, posts_per_week: 3 } : x) }); r = await call(notifyFilm, "opTok", { clientId: C1, today: "2026-11-30" });
+  chk("notify-film week: follows the client's posts_per_week", r.body.count === 3 && r.body.more === 5, r.body);
+  c = world({ ...base, filmVideos: many }); r = await call(notifyFilm, "opTok", { clientId: C1, kind: "tomorrow", today: "2026-12-02" });
+  mm = JSON.parse(c.find(x => x.url.startsWith("https://api.resend.com")).body);
+  chk("notify-film tomorrow: only what's due tomorrow", r.status === 200 && r.body.count === 1 && mm.subject === "Reminder: film this video tomorrow" && mm.text.includes("Video 3") && !mm.text.includes("Video 2"), [r.body, mm.subject]);
+  c = world({ ...base, filmVideos: many }); r = await call(notifyFilm, "opTok", { clientId: C1, kind: "tomorrow", today: "2026-12-20" });
+  chk("notify-film tomorrow: nothing due tomorrow → 400, no email", r.status === 400 && /nothing to film by tomorrow/.test(r.body.error) && !c.some(x => x.url.startsWith("https://api.resend.com")), r.body);
+  r = await call(notifyFilm, "opTok", { clientId: C1, kind: "someday" });
+  chk("notify-film: unknown kind → 400", r.status === 400, r.body);
   c = world({ ...base, filmVideos: film, resend: (b, json) => json({ message: "Rate limited" }, 429) }); r = await call(notifyFilm, "opTok", { clientId: C1 });
   chk("notify-film: the email fails → says so", r.status === 502 && /didn't send/.test(r.body.error), r.body);
 }

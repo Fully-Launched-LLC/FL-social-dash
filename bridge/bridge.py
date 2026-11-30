@@ -32,6 +32,8 @@ Usage:
 Only standard-library Python. ffmpeg is needed for transcription.
 """
 import argparse, datetime as dt, json, os, pathlib, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import filming
 
 HOME = pathlib.Path.home()
 CONFIG = HOME / ".config" / "fully-social" / "bridge.env"
@@ -1077,9 +1079,6 @@ def notify_clients(sb, st):
     return log
 
 
-FILM_REMINDER_DAYS = 7
-
-
 def post_api(route, body):
     """POST to one of the dashboard's /api functions as the bridge (service key)."""
     url, key = config()
@@ -1094,41 +1093,31 @@ def post_api(route, body):
         raise RuntimeError(msg or f"HTTP {e.code}")
 
 
-def remind_film(sb, st, force_client=None):
-    """Once a week per active client with videos on their To film tab, email
-    them "You have N videos ready to film" (/api/notify-film; Tait,
-    2026-11-18). The first run only starts the clock, so turning this on
-    doesn't email every client at once. force_client sends now."""
-    log, today = [], dt.date.today()
-    seen = st.get("film_reminded")
-    first_run = seen is None
-    seen = st.setdefault("film_reminded", {})
+def film_email(client_id, kind="week", today=None):
+    return post_api("/api/notify-film", {"clientId": client_id, "kind": kind, **({"today": today} if today else {})})
+
+
+def filming_notify(text):
     try:
-        clients = sb.select("social_clients", "select=id,name,slug&status=eq.active")
-        waiting = {v["client_id"] for v in sb.select("social_videos", "select=client_id&content_type=eq.video&status=in.(concept_pending,to_film,filmed)")}
-    except RuntimeError:
-        return log
-    for c in clients:
-        if force_client and c["slug"] != force_client:
-            continue
-        if not force_client:
-            if c["id"] not in waiting:
-                continue
-            last = seen.get(c["id"])
-            if first_run or not last:
-                seen[c["id"]] = today.isoformat()
-                continue
-            if (today - dt.date.fromisoformat(last)).days < FILM_REMINDER_DAYS:
-                continue
-        try:
-            out = post_api("/api/notify-film", {"clientId": c["id"]})
-            log.append(f"film reminder: {c['name']} ({out.get('count', '?')} to film)")
-        except Exception as e:
-            log.append(f"film reminder {c['name']}: {e}")
-            if "no videos to film" not in str(e):
-                continue
-        seen[c["id"]] = today.isoformat()
-    return log
+        telegram_send(text)
+    except Exception as e:
+        print("telegram:", e, flush=True)
+
+
+def remind_film(sb, st, force_client=None, dry=False):
+    """Keeping clients who film on schedule (bridge/filming.py; Tait,
+    2026-11-18 and 2026-11-30): Monday "Film these 5 this week", a reminder
+    the day before a film-by day, and for FILM_NUDGE_CLIENTS (grad-gig)
+    moving late cards, telling Tait when they fall behind and asking for
+    the next plan when there's under 3 weeks of content. force_client
+    sends that client's weekly email now."""
+    if force_client:
+        c = (sb.select("social_clients", f"select=id,name&slug=eq.{urllib.parse.quote(force_client)}") or [None])[0]
+        if not c:
+            return []
+        out = film_email(c["id"], "week")
+        return [f"film email: {c['name']} [week] ({out.get('count', '?')} videos)"]
+    return filming.run(sb, st, read_env(CONFIG), film_email, filming_notify, dry=dry)
 
 
 # ── the Agent room (Phase 8) ────────────────────────────────────────────
@@ -1891,8 +1880,9 @@ def main(argv=None):
     sj = sub.add_parser("start", help="start a stage by hand for any client (existing ones too)")
     sj.add_argument("job", choices=["questions", "documents", "style", "research", "plan"]); sj.add_argument("--client", required=True)
     sj.add_argument("--size", type=int, default=20, help="plan size"); sj.add_argument("--month", help="YYYY-MM (plan; default next month)")
-    rf = sub.add_parser("remind-film", help="email a client \"You have N videos ready to film\" now (it also goes out weekly)")
-    rf.add_argument("--client", required=True, help="the portal address, e.g. luke-bothun")
+    rf = sub.add_parser("remind-film", help="email a client \"Film these 5 this week\" now (it also goes out on Mondays); --dry shows what every client would get today")
+    rf.add_argument("--client", help="the portal address, e.g. grad-gig")
+    rf.add_argument("--dry", action="store_true", help="say what the emails, moves and Telegrams would be, without doing any of it")
     vd = sub.add_parser("video"); vd.add_argument("action", choices=["deliver"]); vd.add_argument("--id", required=True); vd.add_argument("--file", required=True)
     cp = sub.add_parser("captions"); cp.add_argument("action", choices=["put"]); cp.add_argument("--id", required=True)
     cp.add_argument("--caption"); cp.add_argument("--on-screen"); cp.add_argument("--cover")
@@ -2048,9 +2038,12 @@ def main(argv=None):
         print(f"Started {a.job} for {c['name']}: {tid}")
     elif a.cmd == "remind-film":
         st = load_state()
-        out = remind_film(sb, st, force_client=a.client)
-        STATE.write_text(json.dumps(st, indent=2))
-        print("\n".join(out) or f"No active client called {a.client}.")
+        if not a.client and not a.dry:
+            sys.exit("Add --client <portal address> (send now) or --dry (preview).")
+        out = remind_film(sb, st, force_client=None if a.dry else a.client, dry=a.dry)
+        if not a.dry:
+            STATE.write_text(json.dumps(st, indent=2))
+        print("\n".join(out) or ("Nothing to do today." if a.dry else f"No active client called {a.client}."))
     elif a.cmd == "video":
         v = sb.select("social_videos", f"select=*&id=eq.{a.id}")[0]
         c = sb.select("social_clients", f"select=id,name,slug&id=eq.{v['client_id']}")[0]

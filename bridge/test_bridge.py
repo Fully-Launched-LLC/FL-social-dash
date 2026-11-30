@@ -235,26 +235,61 @@ check("linkedin signature changes with the words", bridge.linkedin_signature({"c
 check("posting queue: videos are type video", bridge.posting_rows(vq, {"A.mp4": "idA", "B.mp4": "idB"})[0]["type"] == "video")
 
 
-# ── Weekly "videos to film" reminder (Tait, 2026-11-18) ──
+# ── Filming nudges (Tait, 2026-11-18 + 2026-11-30, bridge/filming.py) ──
+import filming
+UTC = dt.timezone.utc
+def card(i, post, film, status="concept_pending", **k):
+    return {**dict(id=i, client_id="gg", title=f"Video {i}", status=status, post_date=post, due_to_film=film, due_to_edit=None,
+                   filmed_by="client", content_type="video", concept_approved_at="2026-11-01", editor_brief={}), **k}
 class FilmSB:
+    def __init__(self, vids, plans=()):
+        self.vids, self.plans, self.updates, self.inserts = vids, list(plans), [], []
     def select(self, table, q=""):
-        if table == "social_clients": return [{"id": "c1", "name": "Luke", "slug": "luke"}, {"id": "c2", "name": "Ann", "slug": "ann"}]
-        return [{"client_id": "c1"}]
-posted = []
-real_post = bridge.post_api
-bridge.post_api = lambda route, body: posted.append((route, body["clientId"])) or {"count": 20}
-try:
-    st = {}
-    bridge.remind_film(FilmSB(), st)
-    check("film reminder: the first run only starts the clock (no emails)", posted == [] and list(st["film_reminded"]) == ["c1"], (posted, st))
-    bridge.remind_film(FilmSB(), st)
-    check("film reminder: not again within a week", posted == [])
-    st["film_reminded"]["c1"] = (dt.date.today() - dt.timedelta(days=7)).isoformat()
-    log = bridge.remind_film(FilmSB(), st)
-    check("film reminder: a week later, emails clients with videos to film (only them)", posted == [("/api/notify-film", "c1")] and st["film_reminded"]["c1"] == dt.date.today().isoformat() and "20 to film" in log[0], (posted, log))
-    posted.clear(); bridge.remind_film(FilmSB(), st, force_client="ann")
-    check("film reminder: remind-film --client sends now", posted == [("/api/notify-film", "c2")], posted)
-finally:
-    bridge.post_api = real_post
+        if table == "social_clients":
+            return [{"id": "gg", "name": "Grad Gig", "slug": "grad-gig", "contact_name": "Luke Bothun", "client_system": "self-serve", "posts_per_week": 5},
+                    {"id": "mw", "name": "Matteo", "slug": "matteo", "contact_name": "Matteo W", "client_system": "self-serve"}]
+        if table == "social_monthly_plans": return self.plans
+        return [v for v in self.vids if ("post_date=is.null" in q) == (v["post_date"] is None)]
+    def update(self, table, match, patch): self.updates.append((match["id"], patch))
+    def insert(self, table, row, **k): self.inserts.append(row)
+sent, texts = [], []
+email = lambda cid, kind, today: sent.append((cid, kind, today)) or {"count": 5}
+mon = dt.datetime(2026, 11, 30, 2, 0, tzinfo=UTC)       # Monday, 10am Manila
+vids = [card("late1", "2026-12-03", "2026-11-23"), card("late2", "2026-12-08", "2026-11-28"),
+        card("soon", "2026-12-16", "2026-12-06")] + [card(f"f{i}", f"2027-01-{i:02d}", f"2026-12-{i+10:02d}") for i in range(4, 9)]
+sb = FilmSB(vids); st = {}
+log = filming.run(sb, st, {}, email, texts.append, now_utc=mon)
+check("filming: Monday email to every client who films, once", sorted(sent) == [("gg", "week", "2026-11-30")], sent)
+moved = dict(sb.updates)
+check("filming: late cards move to the first open weekday >= 10 days out, film/edit by follow", moved["late1"]["post_date"] == "2026-12-10"
+      and moved["late1"]["due_to_film"] == "2026-11-30" and moved["late1"]["due_to_edit"] == "2026-12-03"
+      and moved["late2"]["post_date"] == "2026-12-11" and "soon" not in moved, moved)
+check("filming: the move is noted on the card", moved["late1"]["editor_brief"]["filmMoves"][0]["missed"] == "2026-11-23", moved["late1"])
+check("filming: Tait gets one Telegram for the moves and one for 2+ behind", any("missed 2 film-by" in t for t in texts) and any("Luke is 2 videos behind for Grad Gig" in t for t in texts), texts)
+sent.clear(); texts.clear(); n = len(sb.updates)
+filming.run(sb, st, {}, email, texts.append, now_utc=mon + dt.timedelta(hours=3))
+check("filming: nothing twice the same day (email, moves, alerts)", sent == [] and len(sb.updates) == n and texts == [], (sent, texts))
+tue = dt.datetime(2026, 12, 1, 2, 0, tzinfo=UTC)
+sb2 = FilmSB([card("t", "2026-12-12", "2026-12-02")]); st2 = {}; sent.clear()
+filming.run(sb2, st2, {}, email, texts.append, now_utc=tue)
+check("filming: day-before reminder when a film-by day is tomorrow", ("gg", "tomorrow", "2026-12-01") in sent, sent)
+sent.clear(); filming.run(sb2, st2, {}, email, texts.append, now_utc=dt.datetime(2026, 12, 1, 23, 30, tzinfo=UTC))
+check("filming: before 8am client time, no email", sent == [], sent)
+check("filming: CLIENT_TZ_<SLUG> sets the client's day", filming.client_now({"CLIENT_TZ_GRAD_GIG": "-6"}, "grad-gig", mon).date() == dt.date(2026, 11, 29))
+sb3 = FilmSB([card("x", "2026-12-04", "2026-11-24")]); texts.clear()
+filming.run(sb3, {}, {}, email, texts.append, now_utc=mon)
+check("filming: runway under 3 weeks -> Telegram + a draft plan for the month the content runs out in (no plan yet)",
+      any("of content left" in t and 'plan Grad Gig' in t for t in texts) and sb3.inserts and sb3.inserts[0]["status"] == "draft"
+      and sb3.inserts[0]["month"] == "2026-12-01", (texts, sb3.inserts))
+sb5 = FilmSB([card("z", "2026-12-04", None)], plans=[{"client_id": "gg", "month": "2026-12-01", "status": "approved"}])
+filming.run(sb5, {}, {}, email, texts.append, now_utc=mon)
+check("filming: runway skips a month that already has a plan", sb5.inserts and sb5.inserts[0]["month"] == "2027-01-01", sb5.inserts)
+check("filming: moves skip Christmas and full weeks", filming.open_slot([card("a", "2026-12-21", None), card("b", "2026-12-22", None),
+      card("c", "2026-12-23", None), card("d", "2026-12-24", None)], 5, dt.date(2026, 12, 21)) == dt.date(2026, 12, 28))
+sb4 = FilmSB([card("y", "2026-12-04", "2026-11-24", client_id="mw")]); texts.clear()
+sb4.vids[0]["client_id"] = "mw"; filming.run(sb4, {}, {}, email, texts.append, now_utc=mon)
+check("filming: moves/alerts only for FILM_NUDGE_CLIENTS (default grad-gig)", sb4.updates == [] and not any("Matteo" in t or "missed" in t for t in texts), (sb4.updates, texts))
+log = filming.run(FilmSB(vids), {}, {}, email, texts.append, now_utc=mon, dry=True)
+check("filming: --dry changes and sends nothing", not any(isinstance(x, tuple) for x in log) and all(l.startswith("(dry)") or l.startswith("film missed") or l.startswith("runway") for l in log), log)
 print("all passed" if not fails else f"{fails} failed")
 sys.exit(1 if fails else 0)

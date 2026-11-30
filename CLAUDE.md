@@ -423,8 +423,8 @@ fully-social-os/
                                transcript), notify-review.js ("You have N
                                videos ready to review" email to the client,
                                from Clients → "Email: N to review");
-                               notify-film.js ("You have N videos ready to
-                               film", the client's To film tab);
+                               notify-film.js ("Film these 5 this week" /
+                               "film these tomorrow", the client's To film tab);
                                _lib.js, _email.js
   ONBOARDING-SETUP.md          the steps only Tait can do to turn onboarding on
     config.example.js          template for supabase/config.js (gitignored —
@@ -949,10 +949,30 @@ same way (bridge `edit_notes`). The bridge texts Tait (Telegram, grouped, at
 most every 2 hours) when new things land on My desk, and emails each client
 once a day when cards or videos wait for them (`/api/notify-review`, which
 now lists cards too and accepts the service-role key from the bridge; live
-once deployed). Once a week it also emails each active client with videos
-on their To film tab "You have N videos ready to film" (`remind_film` →
-`/api/notify-film`, Tait 2026-11-18; the first run only starts each
-client's clock). `bridge.py remind-film --client <slug>` sends it now.
+once deployed).
+
+**Keeping clients filming** (Tait, 2026-11-18, and 2026-11-30: "I need to
+stay on top of requesting content from Luke so that ideas are constantly
+going out" / "I need to be able to have everything get planned on time";
+`bridge/filming.py`, called as `remind_film` every loop). Every active
+client who films gets, after 8am their time (`CLIENT_TZ_<SLUG>` hours from
+UTC in bridge.env, Manila when unset), at most one filming email a day
+through `/api/notify-film`: on **Mondays** "Film these 5 this week" (the
+soonest videos on their To film tab, as many as `posts_per_week`, 5 when
+unset; late ones first and marked; "+ N more"), and **the day before a
+film-by day** "Reminder: film these tomorrow". For `FILM_NUDGE_CLIENTS`
+(bridge.env, default `grad-gig`): a **missed film-by day** moves just that
+card to the first open posting day at least 10 days out (weekdays, one a
+day, never more than `posts_per_week` in a week, never Dec 24/25/31 or Jan
+1; film by P−10, edit by P−7; noted in `editor_brief.filmMoves`) and texts
+Tait; **2+ videos behind** texts Tait ("Luke is 3 videos behind…", every 3
+days at most); and **under 3 weeks of scheduled content** (at
+`posts_per_week`) texts Tait to ask for the next plan and adds a draft
+plan for the month the content runs out in (a month with a plan is
+skipped), at most weekly, instead of waiting for the 10th.
+`bridge.py remind-film --client <slug>` sends the weekly email now;
+`bridge.py remind-film --dry` shows what every client would get today
+without sending or moving anything.
 
 **Content Ideas** (no migration; Tait, 2026-10-19: "ideas are on one
 side and send to the client on the other"). Two columns, per client (the
