@@ -32,6 +32,8 @@ Usage:
 Only standard-library Python. ffmpeg is needed for transcription.
 """
 import argparse, datetime as dt, json, os, pathlib, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import topics
 
 HOME = pathlib.Path.home()
 CONFIG = HOME / ".config" / "fully-social" / "bridge.env"
@@ -1318,6 +1320,10 @@ def check(sb, verbose=True):
         log += write_posting_queues(sb, st)
     except Exception as e:
         log.append(f"posting queue: {e}")
+    try:   # the weekly local topic finder (Tait, 2026-11-30); runs without Paperclip
+        log += topics.weekly(sb, st, read_env(CONFIG), topic_notify, read_env(CONFIG).get("YOUTUBE_API_KEY"), youtube_outliers)
+    except Exception as e:
+        log.append(f"topics: {e}")
     try:
         log += delete_abandoned(sb, st)
     except Exception as e:
@@ -1433,6 +1439,13 @@ def read_inbox(mark=True):
             r["read"] = True
         INBOX.write_text("".join(json.dumps(r) + "\n" for r in rows))
     return unread
+
+
+def topic_notify(text):
+    try:
+        telegram_send(text)
+    except Exception as e:
+        print("telegram:", e, flush=True)
 
 
 def telegram_send(text, photo=None):
@@ -1846,6 +1859,9 @@ def main(argv=None):
     # LinkedIn posts, straight into his Scripts to review.
     ca = sub.add_parser("cards"); ca.add_argument("action", choices=["add"]); ca.add_argument("--client", required=True); ca.add_argument("--file", required=True)
     cd.add_argument("--file"); cd.add_argument("--score", type=int); cd.add_argument("--brief")
+    # The weekly local topic finder (Tait, 2026-11-30; bridge/topics.py).
+    tf = sub.add_parser("topics", help="local topic finder: gather this week's finds for a client, or show the export format")
+    tf.add_argument("action", choices=["find", "format"]); tf.add_argument("--client", default="grad-gig")
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:2] == ["doc", "get"]:   # `doc get` reads like `doc put`
         argv = ["doc-get"] + argv[2:]
@@ -2020,6 +2036,17 @@ def main(argv=None):
         folder = find_drive_folder(folder_id_of(url), st) if url else None
         STATE.write_text(json.dumps(st, indent=2))
         print(folder or f"Couldn't find it on this Mac (Drive link: {url}).")
+    elif a.cmd == "topics":
+        if a.action == "format":
+            print(topics.EXPORT_FORMAT)
+        else:
+            st = load_state()
+            n, path, notes = topics.find(sb, a.client, st, read_env(CONFIG).get("YOUTUBE_API_KEY"), youtube_outliers)
+            st.setdefault("topics_last", {})[a.client] = dt.date.today().isoformat()
+            STATE.write_text(json.dumps(st, indent=2))
+            print(f"{n} finds -> {path}")
+            for x in notes:
+                print(x)
     elif a.cmd == "cards":
         c = client_by_slug(sb, a.client)
         print(add_month_cards(sb, c, json.loads(pathlib.Path(a.file).read_text())))

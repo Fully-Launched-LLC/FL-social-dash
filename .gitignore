@@ -9,6 +9,7 @@ dashboards/dist/
 # should see stays on this Mac and in Drive's private "Operator Only" folder.
 library/
 clients/*/research/private/
+clients/*/sources/private/
 
 # AI content team (2026-10-20): Tait's training (rules, examples, scorecards),
 # idea banks and team-room work are his IP and client work, so they stay on

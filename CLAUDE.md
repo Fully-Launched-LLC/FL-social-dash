@@ -911,6 +911,29 @@ plan" makes a draft plan the bridge picks up. Automatic plans start with
 December 2026 (installed after the 10th). The older board below is the
 **Unsent cards** tab.
 
+**The local topic finder** (Tait, 2026-11-30: "I need a better way to find
+good topics that Grad Gig can talk about"; "do all of that"). Generic niche
+research ran dry for a local service business, so `bridge/topics.py` looks
+where its topics come from, once a week per client that has a
+`clients/<slug>/topic-finder.json` (Grad Gig first; `TOPIC_FINDER_CLIENTS` in
+bridge.env narrows it). It runs in the bridge loop without Paperclip and
+without AI: (1) **what people hire them for**, the client's own job-request
+list (`jobs`, Luke's monthly list: `sources/2026-11-30-luke-job-requests.md`;
+replace it when he sends a new month) plus optional private exports in
+`clients/<slug>/sources/private/` (gitignored; `bridge.py topics format`
+prints the CSV columns); (2) the **local calendar** (`seasonal`: school and
+college breaks, snow, holidays) for the next 8 weeks; (3) **local questions**
+from the area's subreddits (public RSS; skipped when Reddit rate-limits);
+(4) **outlier** Shorts for packaging (`youtube outliers`). It writes the finds
+to `clients/<slug>/research/private/topic-finds/<date>.md` and texts Tait
+"N new … topic finds". He says **"write <client> ideas"** and Claude (as the
+Content Researcher, `team-playbook`) files 10-15 ideas with `bridge.py idea
+add --source research`, deduped against the cards and ideas listed at the
+end of the report, ideas from the client's own data tagged "From <client>'s
+job requests", never inventing client facts. `bridge.py topics find --client
+<slug>` runs it now. This is the weekly exception to principle 5 that Tait
+asked for (with the weekly research per client above).
+
 **Scripting and the client's card** (Unify Phase 6, Tait 2026-10-21;
 migration 030): approving a monthly plan (or **Make a card** on one idea)
 makes a video card in `scripting` with the idea's format and why, post date

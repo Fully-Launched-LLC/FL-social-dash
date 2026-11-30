@@ -31,6 +31,7 @@ voice memos and sends notifications).
 | Customer Data (ICP) | Account Manager | `customer-data-doc` (verify_quotes must pass) |
 | Identity (offer, 3-3-3, voice, stories) | Account Manager | `identity-doc` |
 | Research, outliers, formats | Content Researcher | `research-doc` (Apify; say the cost first) |
+| "write <client> ideas" (after the weekly topic finds text) | Content Researcher | read the newest `clients/<slug>/research/private/topic-finds/*.md` (run `bridge.py topics find --client <slug>` if it's over a week old), then file 10-15 ideas with `bridge.py idea add --source research` (source detail + link, format, why); weight toward the client's own job requests, tag those "From <client>'s job requests"; skip anything under "Already on the board" |
 | content ideas, a monthly plan | Content Strategist, then Content Expert scores | `content-engine` |
 | scripts, hooks, a month of cards | Content Writer, then Content Expert | `content-engine` + `content-system` step 10b |
 | a card a client sent back | Content Writer (fix exactly what they asked) | `bridge.py card get/put` |

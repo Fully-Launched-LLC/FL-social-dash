@@ -1,0 +1,24 @@
+{
+  "_about": "Inputs for bridge/topics.py, the weekly local topic finder (Tait 2026-11-30). Public repo: nothing private here. 'jobs' = what people actually hire Grad Gig for (Luke's monthly job-request list, sources/2026-11-30-luke-job-requests.md); replace it, and add a new dated source file, whenever Luke sends a new month.",
+  "client": "Grad Gig",
+  "area": "Wheaton, IL and nearby DuPage County towns",
+  "jobs_source": "Luke, via Tait, 2026-11-30 (job requests, Nov/Dec 2026)",
+  "jobs": ["snow blowing", "snow shoveling", "Christmas lights", "tutoring", "babysitting", "organizing", "pet sitting", "yard work", "tree trimming", "leaf collecting"],
+  "subreddits": ["wheaton", "Wheaton_IL", "chicagosuburbs", "Naperville", "DuPageCounty", "glenellyn"],
+  "reddit_queries": ["recommend", "looking for", "snow", "babysitter", "tutor", "handyman", "help moving", "dog sitter", "christmas lights", "tree trimming"],
+  "youtube_queries": ["snow shoveling business shorts", "christmas light installation business", "home organizing before after", "tree trimming small business", "hire a college student", "babysitter rates then vs now"],
+  "seasonal": [
+    {"from": "11-15", "to": "12-20", "moment": "Christmas lights go up (and come down in January)", "jobs": ["Christmas lights"], "source": "Luke's job requests 2026-11-30"},
+    {"from": "12-01", "to": "03-10", "moment": "Snow season: the 48 hours after a storm. Wheaton's code bars pushing snow onto the street, sidewalks or the parkway across the street", "jobs": ["snow blowing", "snow shoveling"], "source": "https://www.wheaton.il.us/snow"},
+    {"from": "12-01", "to": "12-17", "moment": "Wheaton College finals, then Christmas break Dec 18 - Jan 10 (students go home: confirm with Luke how many stay)", "jobs": ["babysitting", "pet sitting", "tutoring"], "source": "https://www.wheaton.edu/parents/stay-informed/future-dates"},
+    {"from": "12-01", "to": "12-22", "moment": "CUSD 200 semester 1 finals end Dec 22; winter break Dec 23 - Jan 5", "jobs": ["tutoring", "babysitting"], "source": "CUSD 200 2026-27 calendar"},
+    {"from": "12-10", "to": "12-31", "moment": "Holiday hosting and travel: guests coming, house to get ready, pets to watch", "jobs": ["organizing", "pet sitting", "babysitting"], "source": "seasonal"},
+    {"from": "01-01", "to": "01-20", "moment": "New year: lights and tree come down; January organizing and decluttering", "jobs": ["Christmas lights", "organizing"], "source": "seasonal"},
+    {"from": "01-05", "to": "01-15", "moment": "Wheaton College spring semester starts Jan 11: students are back", "jobs": [], "source": "https://www.wheaton.edu/parents/stay-informed/future-dates"},
+    {"from": "01-10", "to": "01-20", "moment": "MLK Day (Jan 18): no school in CUSD 200", "jobs": ["babysitting"], "source": "CUSD 200 2026-27 calendar"},
+    {"from": "01-15", "to": "03-15", "moment": "Dormant season: the usual time to trim trees before spring growth", "jobs": ["tree trimming", "yard work"], "source": "seasonal"},
+    {"from": "01-25", "to": "02-14", "moment": "Valentine's Day (Sun Feb 14, 2027): date night needs a sitter", "jobs": ["babysitting"], "source": "seasonal"},
+    {"from": "02-15", "to": "03-05", "moment": "Before Wheaton College spring break (Mar 6-14)", "jobs": ["babysitting", "pet sitting"], "source": "https://www.wheaton.edu/parents/stay-informed/future-dates"},
+    {"from": "03-01", "to": "04-30", "moment": "Spring cleanup: yards, gutters, garages", "jobs": ["yard work", "organizing", "leaf collecting"], "source": "seasonal"}
+  ]
+}
