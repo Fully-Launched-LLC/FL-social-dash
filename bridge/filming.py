@@ -5,7 +5,7 @@ that ideas are constantly going out" and "I need to be able to have
 everything get planned on time." Grad Gig posts 5 videos a week.
 
 Every bridge loop (after 8am in the client's own time):
-  1. Monday: "Film these 5 this week" email, the soonest videos on their
+  1. Monday: "Film these 5 this week" email (only FILM_EMAIL_CLIENTS), the soonest videos on their
      To film tab (as many as they post a week), late ones first
      (/api/notify-film kind=week). For every active client who films.
   2. The day before a film-by day: "Reminder: film these tomorrow"
@@ -20,6 +20,10 @@ Every bridge loop (after 8am in the client's own time):
   5. Less than 3 weeks of content scheduled: a Telegram to Tait and a draft
      plan for the next month on the dashboard, instead of waiting for the
      10th. At most once a week per client.
+
+Emails (1, 2) go only to the clients in FILM_EMAIL_CLIENTS (empty by default:
+Tait, 2026-11-30, "lets not worry about sending emails. right now i need to
+make sure that the workflow is dialed."). 3-5 are internal and stay on.
 
 The client's own time: CLIENT_TZ_<SLUG>=-6 in bridge.env (hours from UTC),
 Manila (+8) when it isn't set. posts_per_week comes from social_clients
@@ -139,6 +143,13 @@ def run(sb, st, env, send_email, notify, dry=False, now_utc=None):
     says what would happen."""
     log = []
     nudge = set(env_list(env, "FILM_NUDGE_CLIENTS", "grad-gig"))
+    # Emails are off unless a client is listed (Tait, 2026-11-30: "lets not
+    # worry about sending emails. right now i need to make sure that the
+    # workflow is dialed.").
+    mail_to = set(env_list(env, "FILM_EMAIL_CLIENTS", ""))
+    if dry:
+        log.append("(dry) emails: " + (f"on for {', '.join(sorted(mail_to))}, off for everyone else" if mail_to
+                                       else "off for every client (FILM_EMAIL_CLIENTS is empty)"))
     clients, vids, plans = load(sb)
     emailed = st.setdefault("film_emailed", {})          # client id -> date of the last filming email
     missed = st.setdefault("film_missed", {})            # card id -> the film-by day already handled
@@ -154,14 +165,15 @@ def run(sb, st, env, send_email, notify, dry=False, now_utc=None):
         who = (c.get("contact_name") or c["name"]).split()[0]
         say = (lambda t: log.append("(dry) telegram: " + t)) if dry else notify
 
-        # 1 + 2: the filming emails (every active client who films).
-        if films and now.hour >= SEND_FROM_HOUR and emailed.get(c["id"]) != today.isoformat():
+        # 1 + 2: the filming emails, only for FILM_EMAIL_CLIENTS (none by default).
+        mail_on = c["slug"] in mail_to
+        if films and (mail_on or dry) and now.hour >= SEND_FROM_HOUR and emailed.get(c["id"]) != today.isoformat():
             tmw = (today + dt.timedelta(days=1)).isoformat()
             kind = "week" if today.weekday() == 0 else ("tomorrow" if any(v.get("due_to_film") == tmw for v in films) else None)
             if kind:
                 if dry:
                     shown = films[:per_week] if kind == "week" else [v for v in films if v.get("due_to_film") == tmw]
-                    log.append(f"(dry) email {c['name']} [{kind}]: " + "; ".join(
+                    log.append(f"(dry) emails: {'on' if mail_on else 'off'}; {'would send' if mail_on else 'would have sent'} {c['name']} [{kind}]: " + "; ".join(
                         f"{v['title']} (film by {fmt(v.get('due_to_film'))}{', LATE' if (v.get('due_to_film') or '9') < today.isoformat() else ''}, posts {fmt(v.get('post_date'))})" for v in shown))
                 else:
                     try:

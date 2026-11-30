@@ -1104,7 +1104,7 @@ def filming_notify(text):
         print("telegram:", e, flush=True)
 
 
-def remind_film(sb, st, force_client=None, dry=False):
+def remind_film(sb, st, force_client=None, dry=False, today=None):
     """Keeping clients who film on schedule (bridge/filming.py; Tait,
     2026-11-18 and 2026-11-30): Monday "Film these 5 this week", a reminder
     the day before a film-by day, and for FILM_NUDGE_CLIENTS (grad-gig)
@@ -1117,7 +1117,8 @@ def remind_film(sb, st, force_client=None, dry=False):
             return []
         out = film_email(c["id"], "week")
         return [f"film email: {c['name']} [week] ({out.get('count', '?')} videos)"]
-    return filming.run(sb, st, read_env(CONFIG), film_email, filming_notify, dry=dry)
+    now = dt.datetime.fromisoformat(today + "T04:00:00+00:00") if today else None   # noon Manila on that day
+    return filming.run(sb, st, read_env(CONFIG), film_email, filming_notify, dry=dry, now_utc=now)
 
 
 # ── the Agent room (Phase 8) ────────────────────────────────────────────
@@ -1883,6 +1884,7 @@ def main(argv=None):
     rf = sub.add_parser("remind-film", help="email a client \"Film these 5 this week\" now (it also goes out on Mondays); --dry shows what every client would get today")
     rf.add_argument("--client", help="the portal address, e.g. grad-gig")
     rf.add_argument("--dry", action="store_true", help="say what the emails, moves and Telegrams would be, without doing any of it")
+    rf.add_argument("--today", help="--dry: pretend it's this day (YYYY-MM-DD), e.g. a Monday")
     vd = sub.add_parser("video"); vd.add_argument("action", choices=["deliver"]); vd.add_argument("--id", required=True); vd.add_argument("--file", required=True)
     cp = sub.add_parser("captions"); cp.add_argument("action", choices=["put"]); cp.add_argument("--id", required=True)
     cp.add_argument("--caption"); cp.add_argument("--on-screen"); cp.add_argument("--cover")
@@ -2040,7 +2042,7 @@ def main(argv=None):
         st = load_state()
         if not a.client and not a.dry:
             sys.exit("Add --client <portal address> (send now) or --dry (preview).")
-        out = remind_film(sb, st, force_client=None if a.dry else a.client, dry=a.dry)
+        out = remind_film(sb, st, force_client=None if a.dry else a.client, dry=a.dry, today=a.today if a.dry else None)
         if not a.dry:
             STATE.write_text(json.dumps(st, indent=2))
         print("\n".join(out) or ("Nothing to do today." if a.dry else f"No active client called {a.client}."))

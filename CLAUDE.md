@@ -954,8 +954,12 @@ once deployed).
 **Keeping clients filming** (Tait, 2026-11-18, and 2026-11-30: "I need to
 stay on top of requesting content from Luke so that ideas are constantly
 going out" / "I need to be able to have everything get planned on time";
-`bridge/filming.py`, called as `remind_film` every loop). Every active
-client who films gets, after 8am their time (`CLIENT_TZ_<SLUG>` hours from
+`bridge/filming.py`, called as `remind_film` every loop). **Emails are
+off by default** (Tait, 2026-11-30: "lets not worry about sending emails.
+right now i need to make sure that the workflow is dialed."): only the
+clients listed in `FILM_EMAIL_CLIENTS` (bridge.env, empty by default) get
+them, so #167's weekly email goes to no one until a client is added. A
+listed client gets, after 8am their time (`CLIENT_TZ_<SLUG>` hours from
 UTC in bridge.env, Manila when unset), at most one filming email a day
 through `/api/notify-film`: on **Mondays** "Film these 5 this week" (the
 soonest videos on their To film tab, as many as `posts_per_week`, 5 when
@@ -970,9 +974,11 @@ days at most); and **under 3 weeks of scheduled content** (at
 `posts_per_week`) texts Tait to ask for the next plan and adds a draft
 plan for the month the content runs out in (a month with a plan is
 skipped), at most weekly, instead of waiting for the 10th.
-`bridge.py remind-film --client <slug>` sends the weekly email now;
-`bridge.py remind-film --dry` shows what every client would get today
-without sending or moving anything.
+The moves, Telegrams and runway check are internal and stay on.
+`bridge.py remind-film --client <slug>` sends the weekly email now (by
+hand, listed or not); `bridge.py remind-film --dry [--today YYYY-MM-DD]`
+shows "emails: off" and what it would have sent, plus every move and
+Telegram, without sending or moving anything.
 
 **Content Ideas** (no migration; Tait, 2026-10-19: "ideas are on one
 side and send to the client on the other"). Two columns, per client (the

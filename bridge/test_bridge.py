@@ -257,9 +257,13 @@ email = lambda cid, kind, today: sent.append((cid, kind, today)) or {"count": 5}
 mon = dt.datetime(2026, 11, 30, 2, 0, tzinfo=UTC)       # Monday, 10am Manila
 vids = [card("late1", "2026-12-03", "2026-11-23"), card("late2", "2026-12-08", "2026-11-28"),
         card("soon", "2026-12-16", "2026-12-06")] + [card(f"f{i}", f"2027-01-{i:02d}", f"2026-12-{i+10:02d}") for i in range(4, 9)]
+ON = {"FILM_EMAIL_CLIENTS": "grad-gig"}
+import copy; filming.run(FilmSB(copy.deepcopy(vids)), {}, {}, email, texts.append, now_utc=mon)
+check("filming: no emails by default (FILM_EMAIL_CLIENTS empty)", sent == [], sent)
+texts.clear()
 sb = FilmSB(vids); st = {}
-log = filming.run(sb, st, {}, email, texts.append, now_utc=mon)
-check("filming: Monday email to every client who films, once", sorted(sent) == [("gg", "week", "2026-11-30")], sent)
+log = filming.run(sb, st, ON, email, texts.append, now_utc=mon)
+check("filming: Monday email only to FILM_EMAIL_CLIENTS, once", sorted(sent) == [("gg", "week", "2026-11-30")], sent)
 moved = dict(sb.updates)
 check("filming: late cards move to the first open weekday >= 10 days out, film/edit by follow", moved["late1"]["post_date"] == "2026-12-10"
       and moved["late1"]["due_to_film"] == "2026-11-30" and moved["late1"]["due_to_edit"] == "2026-12-03"
@@ -267,13 +271,13 @@ check("filming: late cards move to the first open weekday >= 10 days out, film/e
 check("filming: the move is noted on the card", moved["late1"]["editor_brief"]["filmMoves"][0]["missed"] == "2026-11-23", moved["late1"])
 check("filming: Tait gets one Telegram for the moves and one for 2+ behind", any("missed 2 film-by" in t for t in texts) and any("Luke is 2 videos behind for Grad Gig" in t for t in texts), texts)
 sent.clear(); texts.clear(); n = len(sb.updates)
-filming.run(sb, st, {}, email, texts.append, now_utc=mon + dt.timedelta(hours=3))
+filming.run(sb, st, ON, email, texts.append, now_utc=mon + dt.timedelta(hours=3))
 check("filming: nothing twice the same day (email, moves, alerts)", sent == [] and len(sb.updates) == n and texts == [], (sent, texts))
 tue = dt.datetime(2026, 12, 1, 2, 0, tzinfo=UTC)
 sb2 = FilmSB([card("t", "2026-12-12", "2026-12-02")]); st2 = {}; sent.clear()
-filming.run(sb2, st2, {}, email, texts.append, now_utc=tue)
+filming.run(sb2, st2, ON, email, texts.append, now_utc=tue)
 check("filming: day-before reminder when a film-by day is tomorrow", ("gg", "tomorrow", "2026-12-01") in sent, sent)
-sent.clear(); filming.run(sb2, st2, {}, email, texts.append, now_utc=dt.datetime(2026, 12, 1, 23, 30, tzinfo=UTC))
+sent.clear(); filming.run(sb2, st2, ON, email, texts.append, now_utc=dt.datetime(2026, 12, 1, 23, 30, tzinfo=UTC))
 check("filming: before 8am client time, no email", sent == [], sent)
 check("filming: CLIENT_TZ_<SLUG> sets the client's day", filming.client_now({"CLIENT_TZ_GRAD_GIG": "-6"}, "grad-gig", mon).date() == dt.date(2026, 11, 29))
 sb3 = FilmSB([card("x", "2026-12-04", "2026-11-24")]); texts.clear()
@@ -289,7 +293,8 @@ check("filming: moves skip Christmas and full weeks", filming.open_slot([card("a
 sb4 = FilmSB([card("y", "2026-12-04", "2026-11-24", client_id="mw")]); texts.clear()
 sb4.vids[0]["client_id"] = "mw"; filming.run(sb4, {}, {}, email, texts.append, now_utc=mon)
 check("filming: moves/alerts only for FILM_NUDGE_CLIENTS (default grad-gig)", sb4.updates == [] and not any("Matteo" in t or "missed" in t for t in texts), (sb4.updates, texts))
-log = filming.run(FilmSB(vids), {}, {}, email, texts.append, now_utc=mon, dry=True)
+sent.clear(); log = filming.run(FilmSB(copy.deepcopy(vids)), {}, {}, email, texts.append, now_utc=mon, dry=True)
+check("filming: --dry says emails are off and what it would have sent", any(l.startswith("(dry) emails: off; would have sent Grad Gig [week]") for l in log) and sent == [], log)
 check("filming: --dry changes and sends nothing", not any(isinstance(x, tuple) for x in log) and all(l.startswith("(dry)") or l.startswith("film missed") or l.startswith("runway") for l in log), log)
 print("all passed" if not fails else f"{fails} failed")
 sys.exit(1 if fails else 0)
