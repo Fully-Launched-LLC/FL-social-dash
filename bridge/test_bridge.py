@@ -196,6 +196,8 @@ with tempfile.TemporaryDirectory() as d:
     for name in ("move_footage", "copy_finished", "delete_abandoned", "notify_tait", "notify_clients", "remind_film", "handle_telegram", "link_previews"):
         real_fns[name] = getattr(bridge, name)
         setattr(bridge, name, (lambda n: lambda *a, **k: ran.append(n) or [])(name))
+    real_topics = bridge.topics.weekly   # the weekly topic finder fetches the web; not what this test checks
+    bridge.topics.weekly = lambda *a, **k: ran.append("topics") or []
     real_req = bridge.urllib.request.urlopen
     bridge.urllib.request.urlopen = lambda *a, **k: calls.append(("http",) + a) or (_ for _ in ()).throw(RuntimeError("no network"))
     try:
@@ -208,6 +210,7 @@ with tempfile.TemporaryDirectory() as d:
         check("paperclip() refuses while off", refused)
     finally:
         bridge.urllib.request.urlopen = real_req
+        bridge.topics.weekly = real_topics
         for n, f in real_fns.items(): setattr(bridge, n, f)
         bridge.CONFIG, bridge.STATE = real_cfg, real_state
 
