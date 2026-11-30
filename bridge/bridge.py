@@ -33,6 +33,7 @@ Only standard-library Python. ffmpeg is needed for transcription.
 """
 import argparse, datetime as dt, json, os, pathlib, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import filming
 import topics
 
 HOME = pathlib.Path.home()
@@ -1079,6 +1080,48 @@ def notify_clients(sb, st):
     return log
 
 
+def post_api(route, body):
+    """POST to one of the dashboard's /api functions as the bridge (service key)."""
+    url, key = config()
+    req = urllib.request.Request(SITE + route, data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try: msg = json.loads(e.read() or b"{}").get("error")
+        except Exception: msg = None
+        raise RuntimeError(msg or f"HTTP {e.code}")
+
+
+def film_email(client_id, kind="week", today=None):
+    return post_api("/api/notify-film", {"clientId": client_id, "kind": kind, **({"today": today} if today else {})})
+
+
+def filming_notify(text):
+    try:
+        telegram_send(text)
+    except Exception as e:
+        print("telegram:", e, flush=True)
+
+
+def remind_film(sb, st, force_client=None, dry=False, today=None):
+    """Keeping clients who film on schedule (bridge/filming.py; Tait,
+    2026-11-18 and 2026-11-30): Monday "Film these 5 this week", a reminder
+    the day before a film-by day, and for FILM_NUDGE_CLIENTS (grad-gig)
+    moving late cards, telling Tait when they fall behind and asking for
+    the next plan when there's under 3 weeks of content. force_client
+    sends that client's weekly email now."""
+    if force_client:
+        c = (sb.select("social_clients", f"select=id,name&slug=eq.{urllib.parse.quote(force_client)}") or [None])[0]
+        if not c:
+            return []
+        out = film_email(c["id"], "week")
+        return [f"film email: {c['name']} [week] ({out.get('count', '?')} videos)"]
+    now = dt.datetime.fromisoformat(today + "T04:00:00+00:00") if today else None   # noon Manila on that day
+    return filming.run(sb, st, read_env(CONFIG), film_email, filming_notify, dry=dry, now_utc=now)
+
+
 # ── the Agent room (Phase 8) ────────────────────────────────────────────
 def needs_from_error(err):
     e = (err or "").lower()
@@ -1360,7 +1403,7 @@ def check(sb, verbose=True):
         if on: log += sync_agents(sb)
     except Exception as e:
         log.append(f"agent room: {e}")
-    for fn in (notify_tait, notify_clients):
+    for fn in (notify_tait, notify_clients, remind_film):
         try:
             log += fn(sb, st)
         except Exception as e:
@@ -1850,6 +1893,10 @@ def main(argv=None):
     sj = sub.add_parser("start", help="start a stage by hand for any client (existing ones too)")
     sj.add_argument("job", choices=["questions", "documents", "style", "research", "plan"]); sj.add_argument("--client", required=True)
     sj.add_argument("--size", type=int, default=20, help="plan size"); sj.add_argument("--month", help="YYYY-MM (plan; default next month)")
+    rf = sub.add_parser("remind-film", help="email a client \"Film these 5 this week\" now (it also goes out on Mondays); --dry shows what every client would get today")
+    rf.add_argument("--client", help="the portal address, e.g. grad-gig")
+    rf.add_argument("--dry", action="store_true", help="say what the emails, moves and Telegrams would be, without doing any of it")
+    rf.add_argument("--today", help="--dry: pretend it's this day (YYYY-MM-DD), e.g. a Monday")
     vd = sub.add_parser("video"); vd.add_argument("action", choices=["deliver"]); vd.add_argument("--id", required=True); vd.add_argument("--file", required=True)
     cp = sub.add_parser("captions"); cp.add_argument("action", choices=["put"]); cp.add_argument("--id", required=True)
     cp.add_argument("--caption"); cp.add_argument("--on-screen"); cp.add_argument("--cover")
@@ -2006,6 +2053,14 @@ def main(argv=None):
         elif a.job == "research": tid = ask_for_research(sb, c)
         else: tid = ask_for_plan(sb, c, (a.month + "-01") if a.month else months_ahead(), a.size)
         print(f"Started {a.job} for {c['name']}: {tid}")
+    elif a.cmd == "remind-film":
+        st = load_state()
+        if not a.client and not a.dry:
+            sys.exit("Add --client <portal address> (send now) or --dry (preview).")
+        out = remind_film(sb, st, force_client=None if a.dry else a.client, dry=a.dry, today=a.today if a.dry else None)
+        if not a.dry:
+            STATE.write_text(json.dumps(st, indent=2))
+        print("\n".join(out) or ("Nothing to do today." if a.dry else f"No active client called {a.client}."))
     elif a.cmd == "video":
         v = sb.select("social_videos", f"select=*&id=eq.{a.id}")[0]
         c = sb.select("social_clients", f"select=id,name,slug&id=eq.{v['client_id']}")[0]

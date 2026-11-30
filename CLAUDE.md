@@ -409,7 +409,9 @@ fully-social-os/
                                (scripting, agent room, hand-offs), 033
                                (shared moodboards: sections, palette,
                                added_by; clients read/add to their own
-                               board, change only what they added)
+                               board, change only what they added), 042
+                               (social_clients.posts_per_week: the
+                               Posting plan's target; Grad Gig 5)
     crm/                       013_team_only_access.sql: the CRM's team-only
                                RLS fix (same Supabase project), with its test
   api/                        Vercel serverless functions (no npm deps):
@@ -423,6 +425,8 @@ fully-social-os/
                                transcript), notify-review.js ("You have N
                                videos ready to review" email to the client,
                                from Clients → "Email: N to review");
+                               notify-film.js ("Film these 5 this week" /
+                               "film these tomorrow", the client's To film tab);
                                _lib.js, _email.js
   ONBOARDING-SETUP.md          the steps only Tait can do to turn onboarding on
     config.example.js          template for supabase/config.js (gitignored —
@@ -890,7 +894,23 @@ until they're met; overdue ones turn red; filter by platform and by kind.
 Approve by is 3 days before posting, `APPROVE_DAYS_BEFORE_POST` in
 shell.js. Also "Add ideas with Claude" and "+ New idea") → **Content Ideas** (Tait,
 2026-10-19: a two-column board, ideas the client hasn't seen and ideas
-sent to them; see below) → **Clients** (name, portal
+sent to them; see below). **Content Calendar → Posting plan** (Tait,
+2026-11-30: "I need to be able to have the calendar and see all the
+consistent content that needs to go out"; migration 042): a client's
+`posts_per_week` (Clients → Edit → Posts per week; Grad Gig 5) becomes
+posting slots on fixed weekdays (`CADENCE_DAYS` in shell.js: 5 = Mon–Fri,
+3 = Mon/Wed/Fri…). One row per week from last week on (‹ › to move): each
+slot shows the videos posting that day in their stage colour (Posted, Ready
+to post, In review, Editing, Needs filming, Idea, Missed), a red ring on a
+video behind on a deadline (`cadenceAtRisk`: a film-by, edit-due or
+approve-by date passed), "N on one day" when videos stack up, and a red
+dashed **No video planned** on an empty slot (click it: + New idea posting
+that day, film by −10, edit by −7). Above it: **Runway** (consecutive slots
+from today with a ready-to-post video, and the day it runs out), **Planned
+this week**, and the **gaps** and **at-risk** slots in the next 4 weeks
+(`cadenceSummary`). With all clients selected it's one row per client that
+has a target. Videos only; LinkedIn posts don't count. The client portal
+doesn't show it. → **Clients** (name, portal
 address, who films, raw footage folder, finished video folder) → **Library** → **Editors** → **Agent room** (the AI content team, below) → **Editor
 portal ↗**. A client filter across the top narrows every page.
 
@@ -971,6 +991,35 @@ most every 2 hours) when new things land on My desk, and emails each client
 once a day when cards or videos wait for them (`/api/notify-review`, which
 now lists cards too and accepts the service-role key from the bridge; live
 once deployed).
+
+**Keeping clients filming** (Tait, 2026-11-18, and 2026-11-30: "I need to
+stay on top of requesting content from Luke so that ideas are constantly
+going out" / "I need to be able to have everything get planned on time";
+`bridge/filming.py`, called as `remind_film` every loop). **Emails are
+off by default** (Tait, 2026-11-30: "lets not worry about sending emails.
+right now i need to make sure that the workflow is dialed."): only the
+clients listed in `FILM_EMAIL_CLIENTS` (bridge.env, empty by default) get
+them, so #167's weekly email goes to no one until a client is added. A
+listed client gets, after 8am their time (`CLIENT_TZ_<SLUG>` hours from
+UTC in bridge.env, Manila when unset), at most one filming email a day
+through `/api/notify-film`: on **Mondays** "Film these 5 this week" (the
+soonest videos on their To film tab, as many as `posts_per_week`, 5 when
+unset; late ones first and marked; "+ N more"), and **the day before a
+film-by day** "Reminder: film these tomorrow". For `FILM_NUDGE_CLIENTS`
+(bridge.env, default `grad-gig`): a **missed film-by day** moves just that
+card to the first open posting day at least 10 days out (weekdays, one a
+day, never more than `posts_per_week` in a week, never Dec 24/25/31 or Jan
+1; film by P−10, edit by P−7; noted in `editor_brief.filmMoves`) and texts
+Tait; **2+ videos behind** texts Tait ("Luke is 3 videos behind…", every 3
+days at most); and **under 3 weeks of scheduled content** (at
+`posts_per_week`) texts Tait to ask for the next plan and adds a draft
+plan for the month the content runs out in (a month with a plan is
+skipped), at most weekly, instead of waiting for the 10th.
+The moves, Telegrams and runway check are internal and stay on.
+`bridge.py remind-film --client <slug>` sends the weekly email now (by
+hand, listed or not); `bridge.py remind-film --dry [--today YYYY-MM-DD]`
+shows "emails: off" and what it would have sent, plus every move and
+Telegram, without sending or moving anything.
 
 **Content Ideas** (no migration; Tait, 2026-10-19: "ideas are on one
 side and send to the client on the other"). Two columns, per client (the
