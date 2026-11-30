@@ -228,6 +228,134 @@ function calendarByDay(videos, state) {
   return byDay;
 }
 
+// ---------- Posting plan (cadence) ----------
+// Tait, 2026-11-30: "I need to be able to have the calendar and see all the
+// consistent content that needs to go out" / "we want 5 posts per week for
+// gradgig". A client's target (social_clients.posts_per_week, migration 042)
+// becomes posting slots on fixed weekdays; each slot shows the videos posting
+// that day and how far along they are, and an empty slot shows as a gap.
+// Videos only (content_type video); LinkedIn posts have their own rhythm.
+// Days are 0 = Sunday … 6 = Saturday.
+const CADENCE_DAYS = { 1: [3], 2: [2, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
+function cadenceDays(perWeek) { return CADENCE_DAYS[Math.max(1, Math.min(7, perWeek | 0))] || CADENCE_DAYS[5]; }
+// Where a video is, in the words and colours of the posting plan.
+const CADENCE_STAGES = {
+  posted:  { label: "Posted" },
+  ready:   { label: "Ready to post" },
+  review:  { label: "In review" },
+  editing: { label: "Editing" },
+  film:    { label: "Needs filming" },
+  idea:    { label: "Idea" },
+  missed:  { label: "Missed" },
+};
+function cadenceStage(x, today) {
+  const v = x.video, s = v.status;
+  if (s === "posted") return "posted";
+  if (v.postDate && v.postDate < (today || todayISO())) return "missed";
+  if (s === "ready_to_post") return "ready";
+  if (s === "in_review" || s === "client_review") return "review";
+  if (["filmed", "ready_to_edit", "with_editor"].includes(s)) return "editing";
+  if (s === "to_film") return "film";
+  // An idea the client has approved to film (gate 1 stamped, they film it)
+  // is on their To film tab: it needs filming. Otherwise it's still an idea.
+  if (s === "concept_pending" && v.conceptApprovedAt && filmedByOf(v, x.client && x.client.clientSystem) === "client") return "film";
+  return "idea";
+}
+function isCadenceVideo(x) {
+  const v = x.video;
+  return v.status !== "rejected" && (v.contentType || "video") === "video" && !(v.editorBrief || {}).ideaBank;
+}
+// A video whose next deadline (film by, edit due, approve by) has passed.
+function cadenceAtRisk(x, today) {
+  today = today || todayISO();
+  if (["posted", "ready_to_post"].includes(x.video.status)) return false;
+  return calendarEntries(x).some(e => e.kind !== "post" && e.date < today);
+}
+function mondayOf(iso) {
+  const [y, m, d] = iso.split("-").map(Number), dt = new Date(y, m - 1, d);
+  return localISODate(new Date(y, m - 1, d - ((dt.getDay() + 6) % 7)));
+}
+// Weeks of slots for one client: [{ start, days: [{ date, slot, videos, stage, risk }], planned, target }].
+// slot = a target day; videos = the client's videos posting that day.
+function cadenceWeeks(videos, perWeek, firstMonday, weeks, today) {
+  today = today || todayISO();
+  const days = cadenceDays(perWeek), byDate = {};
+  videos.filter(isCadenceVideo).filter(x => x.video.postDate).forEach(x => (byDate[x.video.postDate] = byDate[x.video.postDate] || []).push(x));
+  Object.values(byDate).forEach(list => list.sort((a, b) => (a.video.title || "").localeCompare(b.video.title || "", undefined, { numeric: true })));
+  return Array.from({ length: weeks }, (_, w) => {
+    const start = addDaysISO(firstMonday, 7 * w);
+    const all = Array.from({ length: 7 }, (_, i) => {
+      const date = addDaysISO(start, i), dow = (i + 1) % 7;
+      return { date, dow, slot: days.includes(dow), videos: byDate[date] || [], past: date < today };
+    });
+    const shown = all.filter(d => d.slot || d.videos.length);
+    const planned = all.reduce((n, d) => n + d.videos.length, 0);
+    return { start, end: addDaysISO(start, 6), days: shown, planned, target: days.length };
+  });
+}
+// The numbers at the top of the posting plan, from today.
+//   runway: consecutive slots from today whose video is ready to post (or
+//           posted), and the last day they cover
+//   thisWeek: videos planned this week (any stage) vs the target
+//   empty / atRisk: in the next 4 weeks, slots with no video, and slots
+//           whose video is behind on a deadline
+function cadenceSummary(videos, perWeek, today) {
+  today = today || todayISO();
+  const weeks = cadenceWeeks(videos, perWeek, mondayOf(today), 5, today);
+  const ahead = weeks.flatMap(w => w.days).filter(d => d.slot && d.date >= today);
+  let runway = 0, through = null;
+  for (const d of ahead) {
+    if (!d.videos.some(x => ["ready_to_post", "posted"].includes(x.video.status))) break;
+    runway++; through = d.date;
+  }
+  const horizon = addDaysISO(today, 28), next = ahead.filter(d => d.date < horizon);
+  return {
+    runway, through,
+    runwayDays: through ? Math.round((new Date(through + "T00:00:00") - new Date(today + "T00:00:00")) / 864e5) + 1 : 0,
+    thisWeek: weeks[0].planned, target: weeks[0].target,
+    empty: next.filter(d => !d.videos.length).length,
+    atRisk: next.filter(d => d.videos.length && d.videos.every(x => cadenceAtRisk(x, today))).length,
+  };
+}
+// One slot's video as a block in its stage colour (.cs-<stage> in shell.css).
+function cadenceBlock(x, today, { onclick }) {
+  const v = x.video, stage = cadenceStage(x, today), risk = cadenceAtRisk(x, today);
+  const late = risk && stage === "film" ? "Film by " + fmtShortDate(v.dueToFilm) + " passed" : risk ? "Behind schedule" : "";
+  const sub = [CADENCE_STAGES[stage].label, late].filter(Boolean).join(" · ");
+  return `<div class="cad-block cs-${stage}${risk ? " cad-risk" : ""}" onclick="${onclick}('${v.id}')" title="${escapeHtml((v.title || "") + ": " + sub)}">
+    <div class="t">${stage === "posted" ? "✓ " : ""}${escapeHtml(v.title || "(untitled)")}</div><div class="s">${escapeHtml(sub)}</div></div>`;
+}
+function fmtShortDate(iso) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+// The plan's grid: one row per week, one cell per target day (and any other
+// day something posts). opts.onclick opens a video; opts.onEmpty(date) is
+// the handler name for an empty future slot (or null for read only).
+function cadenceGridHtml(weeks, today, opts) {
+  return weeks.map(w => {
+    const label = fmtShortDate(w.start) + " – " + fmtShortDate(w.end);
+    const isNow = today >= w.start && today <= w.end, past = w.end < today;
+    const count = `<span class="cad-count${w.planned < w.target ? " short" : ""}">${w.planned} of ${w.target} ${past ? "posted or planned" : "planned"}</span>`;
+    const cells = w.days.map(d => {
+      const head = `<div class="cad-day${d.date === today ? " today" : ""}">${new Date(d.date + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" })} <b>${Number(d.date.slice(8))}</b></div>`;
+      let body;
+      if (d.videos.length) body = d.videos.map(x => cadenceBlock(x, today, opts)).join("") + (d.videos.length > 1 ? `<div class="cad-note">${d.videos.length} on one day</div>` : "");
+      else if (d.past) body = `<div class="cad-empty missed">Nothing posted</div>`;
+      else body = opts.onEmpty
+        ? `<button class="cad-empty" onclick="${opts.onEmpty}('${d.date}')">No video planned<span>+ Plan one</span></button>`
+        : `<div class="cad-empty">No video planned</div>`;
+      return `<div class="cad-cell${d.slot ? "" : " extra"}">${head}${body}</div>`;
+    }).join("");
+    return `<div class="cad-week${isNow ? " now" : ""}${past ? " past" : ""}"><div class="cad-whead"><b>${isNow ? "This week" : escapeHtml(label)}</b>${isNow ? `<span class="meta">${escapeHtml(label)}</span>` : ""}${count}</div>
+      <div class="cad-row">${cells}</div></div>`;
+  }).join("");
+}
+function cadenceKeyHtml() {
+  return `<div class="cad-key">${Object.entries(CADENCE_STAGES).map(([k, S]) => `<span class="cs-${k}"><i></i>${S.label}</span>`).join("")}<span class="cad-key-empty"><i></i>No video planned</span></div>`;
+}
+
 // Sidebar view routing uses the plain URL hash: "#<view>".
 // Sidebar view router: nav items carry data-view="<id>"; sections carry
 // class="view" id="view-<id>". Call initRouter() once per page after render.

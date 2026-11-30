@@ -409,7 +409,9 @@ fully-social-os/
                                (scripting, agent room, hand-offs), 033
                                (shared moodboards: sections, palette,
                                added_by; clients read/add to their own
-                               board, change only what they added)
+                               board, change only what they added), 042
+                               (social_clients.posts_per_week: the
+                               Posting plan's target; Grad Gig 5)
     crm/                       013_team_only_access.sql: the CRM's team-only
                                RLS fix (same Supabase project), with its test
   api/                        Vercel serverless functions (no npm deps):
@@ -890,7 +892,23 @@ until they're met; overdue ones turn red; filter by platform and by kind.
 Approve by is 3 days before posting, `APPROVE_DAYS_BEFORE_POST` in
 shell.js. Also "Add ideas with Claude" and "+ New idea") → **Content Ideas** (Tait,
 2026-10-19: a two-column board, ideas the client hasn't seen and ideas
-sent to them; see below) → **Clients** (name, portal
+sent to them; see below). **Content Calendar → Posting plan** (Tait,
+2026-11-30: "I need to be able to have the calendar and see all the
+consistent content that needs to go out"; migration 042): a client's
+`posts_per_week` (Clients → Edit → Posts per week; Grad Gig 5) becomes
+posting slots on fixed weekdays (`CADENCE_DAYS` in shell.js: 5 = Mon–Fri,
+3 = Mon/Wed/Fri…). One row per week from last week on (‹ › to move): each
+slot shows the videos posting that day in their stage colour (Posted, Ready
+to post, In review, Editing, Needs filming, Idea, Missed), a red ring on a
+video behind on a deadline (`cadenceAtRisk`: a film-by, edit-due or
+approve-by date passed), "N on one day" when videos stack up, and a red
+dashed **No video planned** on an empty slot (click it: + New idea posting
+that day, film by −10, edit by −7). Above it: **Runway** (consecutive slots
+from today with a ready-to-post video, and the day it runs out), **Planned
+this week**, and the **gaps** and **at-risk** slots in the next 4 weeks
+(`cadenceSummary`). With all clients selected it's one row per client that
+has a target. Videos only; LinkedIn posts don't count. The client portal
+doesn't show it. → **Clients** (name, portal
 address, who films, raw footage folder, finished video folder) → **Library** → **Editors** → **Agent room** (the AI content team, below) → **Editor
 portal ↗**. A client filter across the top narrows every page.
 

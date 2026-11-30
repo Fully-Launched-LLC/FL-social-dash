@@ -189,8 +189,12 @@ body.navy-work .main .board-col.drop { background:rgba(255,255,255,.10); }
     <div class="page-head">
       <div><h1>Content Calendar</h1><p>What posts where each day, and what has to be filmed, edited and approved by when.</p></div>
     </div>
-    <div id="calFilters"></div>
-    <div class="card"><div class="cal-grid" id="calGrid"></div></div>
+    <div class="chip-row" id="calMode" style="margin-bottom:14px;display:inline-flex"><div class="chip" data-calmode="calendar">Calendar</div><div class="chip" data-calmode="plan">Posting plan</div></div>
+    <div id="calMonth">
+      <div id="calFilters"></div>
+      <div class="card"><div class="cal-grid" id="calGrid"></div></div>
+    </div>
+    <div id="calPlan" style="display:none"></div>
   </section>
 
   <section class="view" id="view-ideabank">
@@ -315,6 +319,7 @@ async function loadLiveData() {
       skipOnboarding: !!c.skip_onboarding,
       skipClientReview: !!c.skip_client_review,   // opted out of reviewing (038)
       personalBrand: !!c.personal_brand,     // personal brand (041): Your voice onboarding, Random Video Dump, Idea Drop
+      postsPerWeek: c.posts_per_week || null,   // Posting plan target (042); null = none
       driveFolders: { footageUploads: f.footage_uploads, finalEdits: f.final_edits, brandVoice: f.brand_voice,
         root: f.root, importantDocuments: f.important_documents, previousContent: f.previous_content, randomVideos: f.random_videos },
     };
@@ -764,12 +769,14 @@ function dateField(key, label, value) {
   return `<div>${lbl(label)}${dateSelectHtml(key, value)}</div>`;
 }
 
-function openVideoForm(id, presetClientId) {
+function openVideoForm(id, presetClientId, presetPostDate) {
   if (!CLIENTS.length) { alert("Add a client on the Clients page first."); return; }
   const x = id ? findVideo(id) : null;
   if (id && !x) return;
   if (x && isLinkedInPost(x.video)) return openLinkedInForm(id);
-  const v = x ? x.video : { platform: [], editorBrief: {}, clientId: presetClientId || (globalClientFilter !== "all" ? globalClientFilter : CLIENTS[0].id) };
+  const v = x ? x.video : { platform: [], editorBrief: {}, clientId: presetClientId || (globalClientFilter !== "all" ? globalClientFilter : CLIENTS[0].id),
+    // From an empty slot on the Posting plan: that post date, edit 7 and film 10 days before.
+    postDate: presetPostDate || null, dueToEdit: presetPostDate ? addDaysISO(presetPostDate, -7) : null, dueToFilm: presetPostDate ? addDaysISO(presetPostDate, -10) : null };
   const eb = v.editorBrief || {};
   const clientField = x
     ? `${lbl("Client")}<div style="margin-bottom:10px">${escapeHtml(x.client.name)}</div>`
@@ -1080,12 +1087,78 @@ function timeSensitive(x) {
 // deadlines. Filters narrow it to some platforms or kinds of item.
 const calState = { offset: 0, platforms: new Set(), kinds: new Set(Object.keys(CAL_KINDS)) };
 function renderCalendar() {
+  // Calendar (every deadline) or Posting plan (the client's posts-per-week
+  // slots and the gaps in them; Tait, 2026-11-30).
+  const plan = calState.mode === "plan";
+  document.querySelectorAll("#calMode [data-calmode]").forEach(b => {
+    b.classList.toggle("active", (b.dataset.calmode === "plan") === plan);
+    b.onclick = () => { calState.mode = b.dataset.calmode; renderCalendar(); };
+  });
+  document.getElementById("calMonth").style.display = plan ? "none" : "";
+  document.getElementById("calPlan").style.display = plan ? "" : "none";
+  if (plan) return renderPostingPlan();
   const filters = document.getElementById("calFilters");
   filters.innerHTML = calFilterHtml(calState);
   wireCalFilters(filters, calState, renderCalendar);
   renderMonthCalendar(document.getElementById("calGrid"), calendarByDay(workVideos(), calState),
     e => calEntryChip(e, { showClient: globalClientFilter === "all", onclick: "openOperatorVideoModal" }),
     calState, renderCalendar);
+}
+
+// ---------- Posting plan ----------
+// One client: the numbers (runway, this week, gaps and slots at risk in the
+// next 4 weeks), a key, then a row per week of posting slots, from last week
+// on. All clients: one row per client that has a posts-per-week target.
+const planState = { weekOffset: 0 };
+const PLAN_WEEKS = 6;
+function renderPostingPlan() {
+  const el = document.getElementById("calPlan"), today = todayISO();
+  if (globalClientFilter === "all") {
+    const rows = CLIENTS.filter(c => c.postsPerWeek).map(c => {
+      const vids = VIDEOS.filter(x => x.client.id === c.id), s = cadenceSummary(vids, c.postsPerWeek, today);
+      const slots = cadenceWeeks(vids, c.postsPerWeek, mondayOf(today), 5, today).flatMap(w => w.days)
+        .filter(d => d.slot && d.date >= today && d.date < addDaysISO(today, 28));
+      const mini = slots.map(d => d.videos.length
+        ? `<i class="cs-${cadenceStage(d.videos[0], today)}" title="${escapeHtml(fmtShortDate(d.date) + ": " + (d.videos[0].video.title || ""))}"></i>`
+        : `<i class="gap" title="${escapeHtml(fmtShortDate(d.date))}: no video planned"></i>`).join("");
+      const warn = n => n ? ' style="color:#ff8a8c;font-weight:600"' : "";
+      return `<tr style="cursor:pointer" onclick="globalClientFilter='${c.id}';renderAll()"><td><b>${escapeHtml(c.name)}</b><div class="meta">${c.postsPerWeek} a week</div></td>
+        <td${warn(!s.runway)}>${s.runway ? `${s.runway} ready, through ${escapeHtml(fmtShortDate(s.through))}` : "Nothing ready"}</td>
+        <td${warn(s.thisWeek < s.target)}>${s.thisWeek} of ${s.target}</td><td${warn(s.empty)}>${s.empty}</td><td${warn(s.atRisk)}>${s.atRisk}</td>
+        <td><span class="cad-mini">${mini}</span></td></tr>`;
+    }).join("");
+    el.innerHTML = rows
+      ? `<p class="meta" style="margin:0 0 10px">Every client with a posts-per-week target. Click one to see its posting plan.</p>
+        <div class="card cad-clients"><table><thead><tr><th>Client</th><th>Runway</th><th>This week</th><th>Gaps (4 weeks)</th><th>At risk</th><th>Next 4 weeks</th></tr></thead><tbody>${rows}</tbody></table></div>${cadenceKeyHtml()}`
+      : `<div class="card"><p class="meta" style="margin:0">No client has a posts-per-week target yet. Set one on Clients → Edit → Posts per week.</p></div>`;
+    return;
+  }
+  const c = CLIENT_BY_ID[globalClientFilter];
+  if (!c.postsPerWeek) {
+    el.innerHTML = `<div class="card"><p class="meta" style="margin:0">${escapeHtml(c.name)} has no posts-per-week target. Set one on Clients → Edit → Posts per week to see its posting plan.</p></div>`;
+    return;
+  }
+  const vids = VIDEOS.filter(x => x.client.id === c.id), s = cadenceSummary(vids, c.postsPerWeek, today);
+  const weeks = cadenceWeeks(vids, c.postsPerWeek, addDaysISO(mondayOf(today), 7 * (planState.weekOffset - 1)), PLAN_WEEKS, today);
+  const stat = (n, l, bad) => `<div class="cad-stat${bad ? " bad" : ""}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  el.innerHTML = `<div class="cad-stats">
+      ${stat(s.runwayDays + (s.runwayDays === 1 ? " day" : " days"),
+        s.runway ? `Runway: ${s.runway} ready to post, through ${escapeHtml(fmtShortDate(s.through))}` : "Runway: nothing is ready to post", s.runwayDays < 7)}
+      ${stat(`${s.thisWeek} of ${s.target}`, "Planned this week", s.thisWeek < s.target)}
+      ${stat(s.empty, "Gaps in the next 4 weeks: slots with no video planned", s.empty > 0)}
+      ${stat(s.atRisk, "At risk in the next 4 weeks: behind on filming, editing or approval", s.atRisk > 0)}
+    </div>
+    <div class="cal-head" style="display:flex"><div class="cal-title" style="font-size:1.2rem">${escapeHtml(c.name)} · ${c.postsPerWeek} posts a week</div>
+      <div class="cal-nav"><button data-planw="-1" aria-label="Earlier">‹</button>${planState.weekOffset ? `<button data-planw="0">This week</button>` : ""}<button data-planw="1" aria-label="Later">›</button></div></div>
+    ${cadenceKeyHtml()}
+    ${cadenceGridHtml(weeks, today, { onclick: "openOperatorVideoModal", onEmpty: "planEmptySlot" })}`;
+  el.querySelectorAll("[data-planw]").forEach(b => b.onclick = () => {
+    const n = Number(b.dataset.planw); planState.weekOffset = n ? planState.weekOffset + n : 0; renderPostingPlan();
+  });
+}
+// An empty slot: + New idea for this client, posting that day.
+function planEmptySlot(date) {
+  if (globalClientFilter !== "all") openVideoForm(null, globalClientFilter, date);
 }
 
 // ---------- Ready to post ----------
@@ -1229,6 +1302,7 @@ function openClientPanel(clientId) {
       <option value="self-serve" ${c.clientSystem === "self-serve" ? "selected" : ""}>The client films — they film ideas and upload the footage</option>
       <option value="concierge" ${c.clientSystem === "concierge" ? "selected" : ""}>We film — they approve ideas; we film or already have the footage</option>
     </select>
+    ${lbl("Posts per week (videos; the Content Calendar's Posting plan shows the gaps. Blank = no target)")}<input type="number" id="cpPerWeek" min="1" max="7" step="1" value="${c.postsPerWeek || ""}" placeholder="e.g. 5" style="width:120px;margin-bottom:10px">
     <label style="display:flex;gap:8px;align-items:flex-start;margin:0 0 12px;font-size:0.9rem"><input type="checkbox" id="cpSkipOnboarding" ${c.skipOnboarding ? "checked" : ""} style="width:auto;margin-top:3px">
       <span>Already onboarded: their invite only asks for a password, then opens their dashboard and the walkthrough (no brand, voice memo or footage steps)</span></label>
     ${lbl("Client's main Google Drive folder (link)")}<input type="text" id="cpRoot" value="${escapeHtml(f.root || "")}" style="width:100%;margin-bottom:10px">
@@ -1280,6 +1354,11 @@ function openClientPanel(clientId) {
     // Same for personal brand (041).
     const dump = document.getElementById("cpPersonalBrand").checked;
     if (dump || c.personalBrand) skipField.personal_brand = dump;
+    // Posts per week (042): only sent when set (or being cleared), so the form still saves before 042 runs.
+    const perWeekRaw = document.getElementById("cpPerWeek").value.trim();
+    const perWeek = perWeekRaw ? Math.round(Number(perWeekRaw)) : null;
+    if (perWeekRaw && !(perWeek >= 1 && perWeek <= 7)) { document.getElementById("cpError").textContent = "Posts per week is 1 to 7 (or blank for no target)."; return; }
+    if (perWeek || c.postsPerWeek) skipField.posts_per_week = perWeek;
     const contact = {
       contact_name: document.getElementById("cpContactName").value.trim() || null,
       contact_phone: document.getElementById("cpContactPhone").value.trim() || null,
