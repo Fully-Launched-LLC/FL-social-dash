@@ -122,6 +122,48 @@ function reviewReadyEmail({ contactName, videos, cards = [], portal, slug }) {
   return { subject, html, text };
 }
 
+// The filming reminder (Tait, 2026-11-18: "send them an email reminding
+// them they have videos to film"; reworked 2026-11-30: "I need to stay on
+// top of requesting content from Luke so that ideas are constantly going
+// out"). Two kinds, one button to their portal (it opens on To film):
+//   week      Monday: "Film these 5 this week", the soonest videos on their
+//             To film tab (as many as they post a week), late ones first
+//             and marked, with "+ N more" when there are more.
+//   tomorrow  the day before a film-by day: "Reminder: film these tomorrow".
+// `today` is the client's own date (YYYY-MM-DD), so "late" and "tomorrow"
+// mean their day, not the server's.
+const addDay = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+function filmReminderEmail({ contactName, videos, portal, slug, kind = "week", more = 0, today }) {
+  const first = firstName(contactName);
+  const hi = first ? `Hi ${first},` : "Hi there,";
+  const n = videos.length, vids = n === 1 ? "1 video" : `${n} videos`;
+  const link = portal + "/clients/" + encodeURIComponent(slug);
+  const when = d => d ? new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) : "";
+  const tomorrow = today ? addDay(today, 1) : null;
+  const note = v => {
+    if (!v.due_to_film) return "";
+    if (today && v.due_to_film < today) return `LATE: was due ${when(v.due_to_film)}`;
+    if (v.due_to_film === today) return "film by today";
+    if (v.due_to_film === tomorrow) return "film by tomorrow";
+    return `film by ${when(v.due_to_film)}`;
+  };
+  const posts = v => v.post_date ? `, posts ${when(v.post_date)}` : "";
+  const subject = kind === "tomorrow" ? `Reminder: film ${n === 1 ? "this video" : `these ${n} videos`} tomorrow` : `Film these ${vids} this week`;
+  const intro = kind === "tomorrow"
+    ? `Quick reminder: ${n === 1 ? "this video needs" : "these videos need"} to be filmed by tomorrow so ${n === 1 ? "it posts" : "they post"} on time.`
+    : `Here ${n === 1 ? "is the video" : `are the ${vids}`} to film this week, soonest first. ${n === 1 ? "It has" : "Each one has"} the hook, what to say and how to film it.`;
+  const how = kind === "tomorrow"
+    ? "Upload the clips on each card in your portal and we'll take care of the editing."
+    : "Tip: film them all in one sitting. Upload the clips on each card and we'll take care of the editing." + (more ? ` (${more} more ${more === 1 ? "is" : "are"} waiting on your To film tab.)` : "");
+  const html = frame({ portal, title: subject, rows: `
+        <tr><td style="padding:10px 32px 10px;${BODY};font-size:16px">${esc(hi)}<br><br>${esc(intro)}</td></tr>
+        ${videos.map(v => { const late = today && v.due_to_film && v.due_to_film < today; return `<tr><td style="padding:3px 32px;${BODY}">&bull; ${esc(v.title)} <span style="color:${late ? "#E8A87C" : "rgba(255,255,255,.6)"}">(${esc(note(v) + posts(v))})</span></td></tr>`; }).join("")}
+        <tr><td style="padding:14px 32px 6px;${SMALL}">${esc(how)}</td></tr>
+        <tr><td style="padding:12px 32px 28px">${button(link, "See what to film")}</td></tr>` });
+  const text = `${hi}\n\n${intro}\n\n${videos.map(v => "- " + v.title + " (" + note(v) + posts(v) + ")").join("\n")}\n\n${how}\n\nSee what to film: ${link}`;
+  return { subject, html, text };
+}
+
 // Send one email through Resend, from EMAIL_FROM (or the default). If
 // EMAIL_FROM is on a domain Resend hasn't verified (e.g. a typo), try once
 // more from the default sender and say so.
@@ -144,4 +186,4 @@ async function sendEmail({ to, subject, html, text, from: fromOverride }) {
   return mail.ok ? { ok: true, ...(warning ? { warning } : {}) } : { ok: false, message: m.message || String(mail.status) };
 }
 
-module.exports = { inviteEmail, editorInviteEmail, resetPasswordEmail, reviewReadyEmail, sendEmail, DEFAULT_FROM };
+module.exports = { inviteEmail, editorInviteEmail, resetPasswordEmail, reviewReadyEmail, filmReminderEmail, sendEmail, DEFAULT_FROM };
