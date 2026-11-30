@@ -32,6 +32,8 @@ Usage:
 Only standard-library Python. ffmpeg is needed for transcription.
 """
 import argparse, datetime as dt, json, os, pathlib, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import autopost
 
 HOME = pathlib.Path.home()
 CONFIG = HOME / ".config" / "fully-social" / "bridge.env"
@@ -1318,6 +1320,10 @@ def check(sb, verbose=True):
         log += write_posting_queues(sb, st)
     except Exception as e:
         log.append(f"posting queue: {e}")
+    try:   # auto-posting to Instagram/Facebook, only for AUTOPOST_CLIENTS (Tait, 2026-11-30)
+        log += autopost.run(sb, st, read_env(CONFIG), autopost_notify)
+    except Exception as e:
+        log.append(f"autopost: {e}")
     try:
         log += delete_abandoned(sb, st)
     except Exception as e:
@@ -1433,6 +1439,26 @@ def read_inbox(mark=True):
             r["read"] = True
         INBOX.write_text("".join(json.dumps(r) + "\n" for r in rows))
     return unread
+
+
+def autopost_notify(text):
+    try:
+        telegram_send(text)
+    except Exception as e:
+        print("telegram:", e, flush=True)
+
+
+def save_env(updates):
+    """Set keys in bridge.env, keeping everything else (and its comments) as it is."""
+    lines = CONFIG.read_text().splitlines() if CONFIG.exists() else []
+    left = dict(updates)
+    for i, line in enumerate(lines):
+        k = line.split("=", 1)[0].strip()
+        if "=" in line and not line.lstrip().startswith("#") and k in left:
+            lines[i] = f"{k}={left.pop(k)}"
+    lines += [f"{k}={v}" for k, v in left.items()]
+    CONFIG.write_text("\n".join(lines) + "\n")
+    CONFIG.chmod(0o600)
 
 
 def telegram_send(text, photo=None):
@@ -1846,6 +1872,13 @@ def main(argv=None):
     # LinkedIn posts, straight into his Scripts to review.
     ca = sub.add_parser("cards"); ca.add_argument("action", choices=["add"]); ca.add_argument("--client", required=True); ca.add_argument("--file", required=True)
     cd.add_argument("--file"); cd.add_argument("--score", type=int); cd.add_argument("--brief")
+    # Auto-posting to Instagram/Facebook (Tait, 2026-11-30; see bridge/autopost.py).
+    apo = sub.add_parser("autopost", help="Instagram/Facebook auto-posting: connect a client, check it, see or run what's due")
+    apo.add_argument("action", choices=["connect", "check", "due", "run", "now"])
+    apo.add_argument("--client", default="tait-allen", help="portal address")
+    apo.add_argument("--token", help="connect: the token from Meta's Graph API Explorer")
+    apo.add_argument("--page", help="connect: part of the Facebook Page's name, when the login has several")
+    apo.add_argument("--id", help="now: post this card right away (it must be Ready to post)")
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:2] == ["doc", "get"]:   # `doc get` reads like `doc put`
         argv = ["doc-get"] + argv[2:]
@@ -2020,6 +2053,32 @@ def main(argv=None):
         folder = find_drive_folder(folder_id_of(url), st) if url else None
         STATE.write_text(json.dumps(st, indent=2))
         print(folder or f"Couldn't find it on this Mac (Drive link: {url}).")
+    elif a.cmd == "autopost":
+        env = read_env(CONFIG)
+        if a.action == "connect":
+            if not a.token:
+                sys.exit("Add --token <the token from Graph API Explorer>.")
+            lines, page, ig = autopost.connect(env, a.client, a.token, a.page)
+            save_env(lines)
+            print(f"Connected {a.client}: Facebook Page \"{page}\"" + (f", Instagram @{ig}" if ig else
+                  ". No Instagram account is linked to this Page yet."))
+            print("Saved to bridge.env. Next: bridge.py autopost check --client " + a.client)
+        elif a.action == "check":
+            for line in autopost.check_connection(env, a.client):
+                print(line)
+            clients, at, paused = autopost.settings(env)
+            print(f"Auto-posting: {'PAUSED' if paused else 'on'} for {', '.join(clients) or 'nobody (AUTOPOST_CLIENTS is empty)'},"
+                  f" from {at.strftime('%H:%M')} Manila time, one video a day per client.")
+        elif a.action in ("due", "run", "now"):
+            if a.action == "now" and not a.id:
+                sys.exit("Add --id <card id>.")
+            st = load_state()
+            env = dict(env, AUTOPOST_CLIENTS=a.client, AUTOPOST_PAUSED="")
+            for line in autopost.run(sb, st, env, autopost_notify, dry=(a.action == "due"),
+                                     only_id=a.id if a.action == "now" else None) or ["Nothing due."]:
+                print(line)
+            if a.action != "due":
+                STATE.write_text(json.dumps(st, indent=2))
     elif a.cmd == "cards":
         c = client_by_slug(sb, a.client)
         print(add_month_cards(sb, c, json.loads(pathlib.Path(a.file).read_text())))

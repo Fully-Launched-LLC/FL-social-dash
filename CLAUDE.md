@@ -96,6 +96,21 @@ last.
    photo link), so a client's agent pulls everything from one folder; a
    "READ ME - how to use this folder.txt" explains the queue.
 
+   **Exception, 2026-11-30 (Tait: "okay lets just start auto posting for
+   tait allen"):** the bridge auto-posts to Instagram (as a Reel) and
+   Facebook (the linked Page) through Meta's Graph API, **only for the
+   clients in `AUTOPOST_CLIENTS`** in bridge.env (just `tait-allen`). The
+   approval gates don't change: only a card Tait (and the client) approved
+   into Ready to post, with a caption, posts, on or after its post date,
+   from `AUTOPOST_TIME` Manila time, one video per client per day. What was
+   posted is saved on the card (`editor_brief.autopost`, so nothing posts
+   twice), Tait gets a Telegram for every post and failure, and the card
+   moves to Posted once every platform on it is done (LinkedIn/TikTok
+   stay manual, so a card with those stays in Ready to post).
+   `bridge/autopost.py`; `bridge.py autopost connect|check|due|run|now`.
+   The Meta tokens live only in bridge.env. `AUTOPOST_PAUSED=1` stops it.
+   Every other client is still posted by hand.
+
 ## The business model — two systems, one pipeline
 
 Recorded 2026-08-21, from Tait's own walkthrough. If anything elsewhere in
