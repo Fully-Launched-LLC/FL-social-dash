@@ -1,7 +1,7 @@
 # Fully Launched: Offer
 
 **Last updated:** 2026-10-05
-**Rules (Tait, 2026-10-05):** no prices in any content. Never name a client; share the result.
+**Rules:** our own prices are fine in content; never a client's private prices (Tait, 2026-12-07). Never name a client; share the result (Tait, 2026-10-05).
 **Sources:** Tait's voice memo and notes (2026-09-25, 2026-09-28), Luke Bothun's answers (2026-09-25), Matteo's voice memo (2026-09-30), Elias's voice memo (2026-10-01). Quotes are word for word from the transcripts; square brackets are the only edits.
 
 ---
