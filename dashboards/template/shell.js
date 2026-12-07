@@ -627,9 +627,15 @@ function exampleButtons(video, cls) {
   const urls = exampleLinks(video);
   return urls.map((u, i) => `<a class="btn${cls ? " " + cls : ""}" data-example href="${escapeHtml(u)}" target="_blank" rel="noopener">▶ Watch the example${urls.length > 1 ? " " + (i + 1) : ""}</a>`).join("");
 }
-function exampleBlock(video) {
+// edit: the operator's card always has the section, with a box to paste the
+// link right there (Tait, 2026-12-07: "there should be a section right in
+// here that has a link to the example viral reel"). Wired by the operator page (#vmExampleSave).
+function exampleBlock(video, edit) {
   const b = exampleButtons(video);
-  return b ? `<div style="margin:10px 0 4px"><b style="display:block;font-size:0.72rem;text-transform:uppercase;color:var(--sub);margin-bottom:5px">Example reel (what we're going for)</b><div style="display:flex;gap:8px;flex-wrap:wrap">${b}</div></div>` : "";
+  if (!b && !edit) return "";
+  const head = `<b style="display:block;font-size:0.72rem;text-transform:uppercase;color:var(--sub);margin-bottom:5px">Example viral reel</b>`;
+  const box = edit ? `<div style="display:flex;gap:8px;margin-top:${b ? 8 : 0}px"><input type="url" id="vmExample" placeholder="Paste the link to the example reel (several? put a space between them)" value="${escapeHtml(exampleLinks(video).join(" "))}" style="flex:1;min-width:0"><button id="vmExampleSave">Save link</button></div><div class="meta" id="vmExampleMsg" style="margin-top:4px"></div>` : "";
+  return `<div class="example-reel" style="margin:10px 0 4px">${head}${b ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${b}</div>` : ""}${box}</div>`;
 }
 
 function rawFootageLink(video, folders) {
@@ -1463,7 +1469,7 @@ function openVideoModal(client, video, opts) {
     ${modalField("Overview", video.overview)}
     ${modalField("Outline", video.outline)}
     ${modalField("Hook", video.hook)}
-    ${exampleBlock(video)}
+    ${exampleBlock(video, opts.editExample)}
     ${modalField("Question to answer on camera", video.cameraQuestions)}
     ${modalField("Script", video.body)}
     ${modalField("How to film it", video.filmingDirection)}
