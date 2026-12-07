@@ -24,8 +24,7 @@
 
 ## Post times
 
-The cards carry their slot in the title (Teach, Reach, Trust). After migration 043 runs (PR #172), set the times with:
-`bridge.py` → the times are in `2026-12-21-three-a-day.json` (`post_time`), and Fully Launched's posts_per_week goes to 21.
+Each card's title starts with its slot (Teach, Reach or Trust). The cards were added before migration 043 (PR #172) existed, so they don't have their times yet. Once 043 is run, Claude copies each card's `post_time` from `2026-12-21-three-a-day.json` and sets Fully Launched to 21 posts a week. The "Post this now" reminders then go out at 8, 12 and 6, as long as `fully-launched` is added to POST_REMINDER_CLIENTS.
 
 ## The 4 weeks
 
