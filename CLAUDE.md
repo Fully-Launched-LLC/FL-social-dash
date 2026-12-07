@@ -542,7 +542,7 @@ adds a month of video and LinkedIn cards at once (see `content-system`
 step 10b). **Example reels** (Tait, 2026-12-07): a video card's
 `editor_brief.exampleUrl` holds the link(s) to the reel it should look like,
 one per line. Set in the operator's Edit content card form (under the hook),
-by `cards add` / `card put` (`example_url`); shown as **Watch the example**
+by `cards add` / `card put` (`example_url`), or pasted right on the operator's card view (the **Example viral reel** section is always there, with a Save link box); shown as **Watch the example**
 on the operator card, the client's card and the editor's card. No migration:
 clients already read the row, only operators write editor_brief
 (`tests/example-reel.test.mjs`). The personal brands (Matteo Warren, Elias O'Neill, Luke Bothun,

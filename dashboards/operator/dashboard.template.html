@@ -776,11 +776,29 @@ function openOperatorVideoModal(id) {
     `<a class="btn" style="font-size:0.78rem;padding:5px 10px" href="/clients/${encodeURIComponent(x.client.slug)}" target="_blank" rel="noopener">Open portal</a>` +
     (x.video.editorId && x.video.status === "with_editor" ? `<a class="btn" style="font-size:0.78rem;padding:5px 10px" href="/editor/dashboard.html?editor=${encodeURIComponent(x.video.editorId)}" target="_blank" rel="noopener">Open editor portal</a>` : "") +
     abandon;
-  openVideoModal(x.client, x.video, { actionsHtml: actions });
+  openVideoModal(x.client, x.video, { actionsHtml: actions, editExample: true });
+  wireExampleBox(x);
   if (x.video.status === "concept_pending" && !x.video.conceptApprovedAt) {
     const meta = document.querySelector("#videoModalBox .modal-meta");
     if (meta) meta.insertAdjacentHTML("beforeend", ` <span class="badge" style="background:var(--card2);color:var(--sub)">${banked ? "In Content Ideas — the client can't see it yet" : "Not visible to client — send it again"}</span>`);
   }
+}
+
+// The example viral reel box on the card (shell.js exampleBlock): paste,
+// Save link, and the card reopens with the Watch button.
+function wireExampleBox(x) {
+  const inp = document.getElementById("vmExample"), btn = document.getElementById("vmExampleSave"), msg = document.getElementById("vmExampleMsg");
+  if (!inp || !btn) return;
+  const save = async () => {
+    const urls = inp.value.trim().split(/\s+/).filter(Boolean);
+    if (urls.some(u => !/^https?:\/\//i.test(u))) { msg.textContent = "That has to be a link starting with https://"; return; }
+    btn.disabled = true; btn.textContent = "Saving…";
+    const ok = await updateVideo(x.video.id, { editorBrief: Object.assign({}, x.video.editorBrief || {}, { exampleUrl: urls.join("\n") || null }) });
+    btn.disabled = false; btn.textContent = "Save link";
+    if (ok) openOperatorVideoModal(x.video.id);
+  };
+  btn.onclick = save;
+  inp.onkeydown = e => { if (e.key === "Enter") save(); };
 }
 
 // ---------- video form (new + edit) ----------

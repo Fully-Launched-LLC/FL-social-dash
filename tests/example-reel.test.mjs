@@ -53,7 +53,7 @@ chk("card: one example says Watch the example", Array.from(op.d.querySelectorAll
 
 const cl = await openPage("clients/portal.html", CL, "https://fl.test/clients/test-grad-gig");
 const clBtn = cl.d.querySelector("a[data-example]");
-chk("client: sees Watch the example on the card to film", clBtn?.href === REEL && clBtn.closest("body").textContent.includes("Example reel"), clBtn && clBtn.href);
+chk("client: sees Watch the example on the card to film, and no paste box", clBtn?.href === REEL && clBtn.closest("body").textContent.includes("Example viral reel") && !cl.d.getElementById("vmExample"), clBtn && clBtn.href);
 
 const ed = await openPage("editor/dashboard.html", ED, "https://fl.test/editor/dashboard.html");
 const edBtn = ed.d.querySelector("a[data-example]");
@@ -64,7 +64,20 @@ op.d.querySelector('#videoModalBox [data-f="exampleUrl"]').value = "";
 op.d.getElementById("vfSave").click(); await settle();
 chk("form: emptying the box removes the example", !(await row("Plan me")).editor_brief.exampleUrl);
 op.w.openOperatorVideoModal(await idOf("Plan me")); await settle();
-chk("card: no example, no button or heading", !op.d.querySelector("#videoModalBox a[data-example]") && !op.d.getElementById("videoModalBox").textContent.includes("Example reel"));
+chk("card: no example yet, but the section and its paste box are always there", !op.d.querySelector("#videoModalBox a[data-example]")
+  && op.d.getElementById("videoModalBox").textContent.includes("Example viral reel") && !!op.d.getElementById("vmExample"));
+
+// Paste the link right on the card (Tait, 2026-12-07: "there should be a section right in here").
+op.d.getElementById("vmExample").value = "not a link"; op.d.getElementById("vmExampleSave").click(); await settle();
+chk("card box: a non-link is caught", op.d.getElementById("vmExampleMsg").textContent.includes("https://") && !(await row("Plan me")).editor_brief.exampleUrl);
+op.d.getElementById("vmExample").value = REEL2; op.d.getElementById("vmExampleSave").click(); await settle();
+eb = (await row("Plan me")).editor_brief;
+chk("card box: Save link saves it and keeps the rest of editor_brief", eb.exampleUrl === REEL2 && eb.keepMe === "yes", eb);
+chk("card box: the card reopens with the Watch button and the link in the box", op.d.querySelector("#videoModalBox a[data-example]")?.href === REEL2 && op.d.getElementById("vmExample").value === REEL2);
+op.d.getElementById("vmExample").value = ""; op.d.getElementById("vmExampleSave").click(); await settle();
+chk("card box: emptying it removes the link", !(await row("Plan me")).editor_brief.exampleUrl);
+op.w.openOperatorVideoModal(await idOf("Editing")); await settle();
+chk("card box: on a card with the editor too", !!op.d.getElementById("vmExample") && op.d.querySelector("#videoModalBox a[data-example]")?.href === REEL);
 
 chk("no page errors", ![op, ed, cl].some(p => p.ui.errors.length) && !op.ui.alerts.length, [op.ui.errors, ed.ui.errors, cl.ui.errors, op.ui.alerts]);
 console.log(`${counts.pass} passed, ${counts.fail} failed`);
