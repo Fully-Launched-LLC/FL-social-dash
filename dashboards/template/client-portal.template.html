@@ -452,6 +452,7 @@ function clientCardBody(video) {
     ${clientFilmsIt && video.dueToFilm ? `<div class="meta" style="margin-bottom:6px">Film by <b>${escapeHtml(niceDate(video.dueToFilm))}</b></div>` : ""}
     ${weFilmIt && video.dueToFilm ? `<div class="meta" style="margin-bottom:6px">We film this with you by <b>${escapeHtml(niceDate(video.dueToFilm))}</b></div>` : ""}
     ${isIdea ? fieldRow("Hook", video.hook) : ""}
+    ${isIdea ? exampleBlock(video) : ""}
     ${isIdea ? fieldRow("Script", video.body) : ""}
     ${isIdea ? fieldRow("Outline", video.outline) : ""}
     ${isIdea ? fieldRow(clientFilmsIt ? "Questions to answer on camera" : "Questions to ask on camera", video.cameraQuestions) : ""}

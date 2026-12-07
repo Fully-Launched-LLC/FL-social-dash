@@ -367,5 +367,11 @@ try:
     bridge.month_card_row(_mc, dict(_card, post_time="8am")); check("cards add: a bad post_time is refused", False)
 except ValueError:
     check("cards add: a bad post_time is refused", True)
+check("cards add: example_url goes in editor_brief", bridge.month_card_row(_mc, dict(_card, example_url="https://www.instagram.com/reel/abc/"))["editor_brief"].get("exampleUrl") == "https://www.instagram.com/reel/abc/")
+check("cards add: several example links, one per line", bridge.month_card_row(_mc, dict(_card, example_url=["https://a.test/1", "https://a.test/2"]))["editor_brief"]["exampleUrl"] == "https://a.test/1\nhttps://a.test/2")
+try:
+    bridge.month_card_row(_mc, dict(_card, example_url="instagram reel")); check("cards add: a non-link example is refused", False)
+except ValueError:
+    check("cards add: a non-link example is refused", True)
 print("all passed" if not fails else f"{fails} failed")
 sys.exit(1 if fails else 0)

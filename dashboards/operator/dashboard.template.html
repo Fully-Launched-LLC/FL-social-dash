@@ -817,6 +817,7 @@ function openVideoForm(id, presetClientId, presetPostDate) {
     ${textField("title", "Title", v.title)}
     <h3 style="font-size:0.85rem;margin:6px 0 8px;color:var(--sub)">The idea (the client sees this)</h3>
     ${textField("hook", "Hook", v.hook, 2)}
+    ${textField("exampleUrl", "Example reel (paste the link to the reel you want this to look like; one per line for more than one)", eb.exampleUrl, 2)}
     ${textField("body", "Script", v.body, 8)}
     ${textField("outline", "Outline (bullet points of what to cover, in order)", v.outline, 6)}
     ${textField("cameraQuestions", "Questions for whoever's filming (or to answer on camera)", v.cameraQuestions, 4)}
@@ -867,7 +868,7 @@ function openVideoForm(id, presetClientId, presetPostDate) {
     box.querySelectorAll("[data-f]").forEach(el => {
       const k = el.dataset.f, val = el.value.trim();
       if (k === "platform") fields.platform = val.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
-      else if (!["editorInstructions", "revisions", "rawFootageUrl", "format"].includes(k)) fields[k] = val;
+      else if (!["editorInstructions", "revisions", "rawFootageUrl", "format", "exampleUrl"].includes(k)) fields[k] = val;
     });
     // One instructions field replaces the old separate brief fields.
     // Keeps what else is stored there (e.g. where an abandoned idea came from).
@@ -876,8 +877,10 @@ function openVideoForm(id, presetClientId, presetPostDate) {
       revisions: box.querySelector('[data-f="revisions"]').value.trim() || null,
       rawFootageUrl: box.querySelector('[data-f="rawFootageUrl"]').value.trim() || null,
       format: box.querySelector('[data-f="format"]').value.trim() || null,
+      exampleUrl: box.querySelector('[data-f="exampleUrl"]').value.trim().split(/\s+/).filter(Boolean).join("\n") || null,
     });
     OLD_BRIEF_FIELDS.forEach(([k]) => delete fields.editorBrief[k]); // folded into instructions above
+    if (fields.editorBrief.exampleUrl && fields.editorBrief.exampleUrl.split("\n").some(u => !/^https?:\/\//i.test(u))) { err.textContent = "The example reel has to be a link starting with https:// (one per line)."; return; }
     if (fields.editorBrief.rawFootageUrl && !/^https?:\/\//i.test(fields.editorBrief.rawFootageUrl)) { err.textContent = "The raw footage folder has to be a link starting with https://"; return; }
     if (!fields.title) { err.textContent = "Give it a title first."; return; }
     if (fields.status === "with_editor" && !fields.editorId) { err.textContent = "A video with the editor needs an editor assigned."; return; }
