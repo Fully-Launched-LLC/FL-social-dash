@@ -615,6 +615,23 @@ async function runVideoAction(actionKey, videoId, note, extra) {
 // operator added one, points at the exact file instead.
 // Where a video's raw footage goes: its own folder (editor_brief.rawFootageUrl,
 // set in the video form) if it has one, else the client's raw footage folder.
+// Example reels (Tait, 2026-12-07): "when they build out the content plan,
+// they can show the person the example that they want to build". Links in
+// editor_brief.exampleUrl, one per line; the operator, the client and the
+// editor all get a Watch button on the card. No migration: clients already
+// read the whole row, only operators write editor_brief.
+function exampleLinks(video) {
+  return String(((video && video.editorBrief) || {}).exampleUrl || "").split(/\s+/).filter(u => /^https?:\/\//i.test(u));
+}
+function exampleButtons(video, cls) {
+  const urls = exampleLinks(video);
+  return urls.map((u, i) => `<a class="btn${cls ? " " + cls : ""}" data-example href="${escapeHtml(u)}" target="_blank" rel="noopener">▶ Watch the example${urls.length > 1 ? " " + (i + 1) : ""}</a>`).join("");
+}
+function exampleBlock(video) {
+  const b = exampleButtons(video);
+  return b ? `<div style="margin:10px 0 4px"><b style="display:block;font-size:0.72rem;text-transform:uppercase;color:var(--sub);margin-bottom:5px">Example reel (what we're going for)</b><div style="display:flex;gap:8px;flex-wrap:wrap">${b}</div></div>` : "";
+}
+
 function rawFootageLink(video, folders) {
   const own = (video.editorBrief || {}).rawFootageUrl;
   if (own) return { url: own, label: "Raw footage", own: true };
@@ -1446,6 +1463,7 @@ function openVideoModal(client, video, opts) {
     ${modalField("Overview", video.overview)}
     ${modalField("Outline", video.outline)}
     ${modalField("Hook", video.hook)}
+    ${exampleBlock(video)}
     ${modalField("Question to answer on camera", video.cameraQuestions)}
     ${modalField("Script", video.body)}
     ${modalField("How to film it", video.filmingDirection)}

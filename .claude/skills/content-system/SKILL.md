@@ -109,7 +109,10 @@ month at a time, on the 5 weekdays only (Mon to Fri, about 20 days):
 Write them to `clients/<slug>/concepts/<YYYY-MM>-cards.json` (a list; each
 item `{"type": "video" | "linkedin_post", "title", "post_date", "idea", ...}`:
 videos add `"format", "hook", "script", "outline", "camera_questions",
-"filming_instructions"`; LinkedIn posts add `"hooks": [3], "post"`), then
+"filming_instructions"`, plus `"example_url"` (a link, or a list of links, to
+the reel it should look like: the outlier it was built from; the client,
+editor and Tait get a **Watch the example** button. Tait, 2026-12-07) and
+`"post_time"` ("08:00"); LinkedIn posts add `"hooks": [3], "post"`), then
 `python3 bridge/bridge.py cards add --client <slug> --file <that file>`. It
 checks every card before adding any, sets film-by P-10 and edit-by P-7 on
 videos, and puts all 40 in **My desk → Scripts to review**. Tait reads them

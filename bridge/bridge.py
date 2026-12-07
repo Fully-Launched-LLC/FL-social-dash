@@ -660,6 +660,10 @@ def month_card_row(c, item):
                     "due_to_film": (d - dt.timedelta(days=10)).isoformat() if d else None,
                     "due_to_edit": (d - dt.timedelta(days=7)).isoformat() if d else None})
         if item.get("format"): row["editor_brief"]["format"] = item["format"]
+        if item.get("example_url"):   # the reel(s) it should look like (Tait, 2026-12-07); one per line
+            urls = item["example_url"] if isinstance(item["example_url"], list) else str(item["example_url"]).split()
+            if not all(re.match(r"https?://", u) for u in urls): raise ValueError(f"{item['title']}: example_url must be links starting with https://")
+            row["editor_brief"]["exampleUrl"] = "\n".join(urls)
         if item.get("post_time"):   # "08:00" in the client's zone (043); post_reminders sends "Post this now" then
             dt.time.fromisoformat(item["post_time"])
             row["post_time"] = item["post_time"]
@@ -2213,7 +2217,7 @@ def main(argv=None):
         if a.action == "get":
             c = sb.select("social_clients", f"select=name,slug,client_system&id=eq.{v['client_id']}")[0]
             eb = v.get("editor_brief") or {}
-            out = {"client": c, "title": v["title"], "type": v.get("content_type") or "video", "idea": v.get("concept"), "format": eb.get("format"), "why": eb.get("why"),
+            out = {"client": c, "title": v["title"], "type": v.get("content_type") or "video", "idea": v.get("concept"), "format": eb.get("format"), "why": eb.get("why"), "example_url": eb.get("exampleUrl"),
                    "filmed_by": v.get("filmed_by"), "status": v["status"],
                    "timeline": timeline(v["post_date"]) if v.get("post_date") else None,
                    "tait_send_back_notes": eb.get("scriptNotes") or [], "client_requested_changes": v.get("note"),
@@ -2226,6 +2230,10 @@ def main(argv=None):
                  # LinkedIn posts (040): the idea, three example hooks, the post itself
                  "idea": "concept", "hooks": "hook_options", "post": "caption"}
             patch = {m[k]: v2 for k, v2 in data.items() if k in m}
+            if "example_url" in data:   # editor_brief.exampleUrl (Tait, 2026-12-07); "" clears it
+                urls = data["example_url"] if isinstance(data["example_url"], list) else str(data["example_url"] or "").split()
+                if not all(re.match(r"https?://", u) for u in urls): sys.exit("example_url must be links starting with https://")
+                patch["editor_brief"] = dict(v.get("editor_brief") or {}, exampleUrl="\n".join(urls) or None)
             sb.update("social_videos", {"id": a.id}, patch)
             print(f"Saved {', '.join(patch)} on {v['title']}.")
         else:

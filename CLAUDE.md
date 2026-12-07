@@ -539,7 +539,13 @@ changes a card's words. 040 also closes 026's "client users update own
 visible videos" policy, which let a client login write any column on its
 own cards directly. `bridge.py cards add --client <slug> --file <json>`
 adds a month of video and LinkedIn cards at once (see `content-system`
-step 10b). The personal brands (Matteo Warren, Elias O'Neill, Luke Bothun,
+step 10b). **Example reels** (Tait, 2026-12-07): a video card's
+`editor_brief.exampleUrl` holds the link(s) to the reel it should look like,
+one per line. Set in the operator's Edit content card form (under the hook),
+by `cards add` / `card put` (`example_url`); shown as **Watch the example**
+on the operator card, the client's card and the editor's card. No migration:
+clients already read the row, only operators write editor_brief
+(`tests/example-reel.test.mjs`). The personal brands (Matteo Warren, Elias O'Neill, Luke Bothun,
 Tait Allen; created 2026-11-04, all film their own videos) get 20 videos
 (LinkedIn, Facebook, Instagram) and 20 LinkedIn posts a month, one of
 each per weekday.
