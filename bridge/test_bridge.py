@@ -158,6 +158,66 @@ check("'idea …' is an idea", is_idea("idea Grad Gig: snow") and is_idea("Idea:
 check("anything else goes to Claude", not is_idea("use cream subtitles") and not is_idea("Hesedea: use cream") and not is_idea("ideally tomorrow"))
 check("the idea word is stripped", strip_idea("idea: Grad Gig: snow") == "Grad Gig: snow" and strip_idea("💡 Hesedea - x") == "Hesedea - x")
 
+
+# ── "Post this now" reminders (post_reminders.py) and trending sounds (sounds.py) ──
+import post_reminders as pr, sounds as snd
+from zoneinfo import ZoneInfo
+NY = ZoneInfo("America/New_York")
+ta = {"id": "t", "name": "Tait Allen", "slug": "tait-allen", "post_time": "10:00:00", "post_timezone": "America/New_York", "posts_per_week": None}
+def card(**k):
+    return dict({"id": "v1", "client_id": "t", "title": "TA8", "status": "ready_to_post", "content_type": "video", "caption": "cap",
+                 "post_date": "2026-12-08", "post_time": None, "editor_brief": {}, "platform": ["instagram"]}, **k)
+def acts(vs, now):
+    return [(a, v["id"]) for a, v, c in pr.plan(vs, [ta], now)]
+at = lambda y, mo, d, h, mi=0: dt.datetime(y, mo, d, h, mi, tzinfo=NY)
+check("reminder: slot is 10:00 New York on the post date", pr.due_at(card(), ta) == at(2026, 12, 8, 10))
+check("reminder: a card's own time beats the client's", pr.due_at(card(post_time="14:30:00"), ta) == at(2026, 12, 8, 14, 30))
+check("reminder: 10:00 stays 10:00 across daylight saving (EDT in July)", pr.due_at(card(post_date="2027-07-06"), ta).utcoffset() == dt.timedelta(hours=-4))
+check("reminder: nothing at 9:59", acts([card()], at(2026, 12, 8, 9, 59)) == [])
+check("reminder: send at 10:00 exactly", acts([card()], at(2026, 12, 8, 10)) == [("send", "v1")])
+check("reminder: still sent 3 hours late (Mac asleep)", acts([card()], at(2026, 12, 8, 13)) == [("send", "v1")])
+check("reminder: over 12 hours late -> listed as overdue, not fired", acts([card()], at(2026, 12, 9, 23)) == [("overdue", "v1")])
+check("reminder: overdue noted once", acts([card(editor_brief={"postReminder": {"slot": pr.slot_key(card(), ta), "overdueAt": "x"}})], at(2026, 12, 9, 23)) == [])
+check("reminder: no caption -> told once", acts([card(caption="")], at(2026, 12, 8, 10)) == [("no_caption", "v1")])
+told = {"postReminder": {"slot": pr.slot_key(card(), ta), "captionMissingAt": at(2026, 12, 8, 10).isoformat()}}
+check("reminder: caption added a day later -> sent then", acts([card(editor_brief=told)], at(2026, 12, 9, 15)) == [("send", "v1")])
+check("reminder: caption still missing -> quiet", acts([card(caption="", editor_brief=told)], at(2026, 12, 8, 11)) == [])
+sent_eb = {"postReminder": {"slot": pr.slot_key(card(), ta), "sentAt": at(2026, 12, 8, 10).isoformat()}}
+check("reminder: never sent twice", acts([card(editor_brief=sent_eb)], at(2026, 12, 8, 11)) == [])
+check("reminder: one nudge 2 hours after", acts([card(editor_brief=sent_eb)], at(2026, 12, 8, 12)) == [("nudge", "v1")])
+check("reminder: moving the date re-arms it", acts([card(post_date="2026-12-10", editor_brief=sent_eb)], at(2026, 12, 10, 10)) == [("send", "v1")])
+snz = {"postReminder": {"slot": pr.slot_key(card(), ta), "snoozeUntil": at(2026, 12, 8, 11).isoformat()}}
+check("reminder: snoozed waits an hour", acts([card(editor_brief=snz)], at(2026, 12, 8, 10, 30)) == [] and acts([card(editor_brief=snz)], at(2026, 12, 8, 11)) == [("send", "v1")])
+check("reminder: no date -> gets scheduled", acts([card(post_date=None)], at(2026, 12, 8, 9)) == [("schedule", "v1")])
+check("reminder: LinkedIn posts and other stages ignored", acts([card(content_type="linkedin_post"), card(id="v2", status="in_review")], at(2026, 12, 8, 10)) == [])
+check("reminder: other clients ignored", pr.plan([card(client_id="zz")], [ta], at(2026, 12, 8, 10)) == [])
+# Tue 2026-12-08 09:00: today's slot hasn't passed -> today; taken -> Wed
+check("slot: today if 10:00 hasn't passed", pr.next_open_day({}, 5, at(2026, 12, 8, 9), dt.time(10)) == dt.date(2026, 12, 8))
+check("slot: tomorrow once 10:00 passed", pr.next_open_day({}, 5, at(2026, 12, 8, 11), dt.time(10)) == dt.date(2026, 12, 9))
+check("slot: skips days with a video and weekends", pr.next_open_day({"2026-12-11": 1}, 5, at(2026, 12, 10, 11), dt.time(10)) == dt.date(2026, 12, 14))
+check("slot: 3 a week = Mon/Wed/Fri", pr.next_open_day({}, 3, at(2026, 12, 8, 11), dt.time(10)) == dt.date(2026, 12, 9))
+check("slot: never Christmas Eve or Day", pr.next_open_day({}, 7, at(2026, 12, 23, 11), dt.time(10)) == dt.date(2026, 12, 26))
+check("slot: 21 a week = 3 a day, every day", pr.next_open_day({"2026-12-12": 2}, 21, at(2026, 12, 11, 11), dt.time(10)) == dt.date(2026, 12, 12)
+      and pr.next_open_day({"2026-12-12": 3}, 21, at(2026, 12, 11, 11), dt.time(10)) == dt.date(2026, 12, 13))
+check("reminder: message says POST THIS NOW with the title", pr.post_message(card(), ta, at(2026, 12, 8, 10), at(2026, 12, 8, 10)).startswith("🎬 POST THIS NOW\nTait Allen: TA8"))
+check("reminder: late message says when it was due", "it was due Tue Dec 8, 10:00 AM EST" in pr.post_message(card(), ta, at(2026, 12, 8, 10), at(2026, 12, 8, 13)))
+check("reminder: buttons carry the card id", "rp:posted:v1" in pr.buttons("v1") and "rp:snooze:v1" in pr.buttons("v1"))
+now0 = dt.datetime(2026, 12, 7, tzinfo=dt.timezone.utc)
+reels = [{"musicInfo": {"song_name": "Nightcall", "artist_name": "Kavinsky", "audio_id": "111"}, "videoPlayCount": 5000, "ownerUsername": "a", "timestamp": "2026-12-01T00:00:00Z", "shortCode": "X1"},
+         {"musicInfo": {"song_name": "Nightcall", "artist_name": "Kavinsky", "audio_id": "111"}, "videoPlayCount": 100, "ownerUsername": "b", "timestamp": "2026-12-02T00:00:00Z"},
+         {"musicInfo": {"song_name": "Original audio", "artist_name": "a", "audio_id": "9"}, "videoPlayCount": 9e9, "timestamp": "2026-12-02T00:00:00Z"},
+         {"musicInfo": {"song_name": "Old Song", "artist_name": "z", "audio_id": "222"}, "videoPlayCount": 9e8, "timestamp": "2026-09-01T00:00:00Z"},
+         {"musicInfo": {"uses_original_audio": True, "song_name": "x"}},
+         {"musicInfo": {"song_name": "Midnight City", "artist_name": "M83", "audio_id": "333"}, "videoPlayCount": 90000, "ownerUsername": "c", "timestamp": "2026-12-03T00:00:00Z"}]
+rk = snd.rank(reels, "niche", now0)
+check("sounds: original audio and old reels skipped; most-used first", [r["song"] for r in rk] == ["Nightcall", "Midnight City"], rk)
+check("sounds: counts reels, views, creators, audio page link", rk[0]["reels"] == 2 and rk[0]["views"] == 5100 and rk[0]["creators"] == ["a", "b"] and rk[0]["link"] == "https://www.instagram.com/reels/audio/111/")
+cands = rk + [dict(rk[0], song="Broad Hit", pool="broad")]
+check("sounds: Claude's pick parsed in its order, with why", [p["song"] for p in snd.parse_pick('Sure: [{"n": 2, "why": "slow build"}, {"n": 3, "why": "x"}]', cands)] == ["Midnight City", "Broad Hit"])
+check("sounds: a bad answer gives nothing (then the fallback)", snd.parse_pick("no idea", cands) == [] and snd.parse_pick('[{"n": 99}]', cands) == [])
+check("sounds: fallback = top 2 niche + top broad", [p["song"] for p in snd.fallback_pick(cands)] == ["Nightcall", "Midnight City", "Broad Hit"])
+check("sounds: message lists links and asks for Posted", "instagram.com/reels/audio/111" in pr.sounds_message(rk) and "✅ Posted" in pr.sounds_message(rk))
+check("sounds: empty list still tells him where to find one", "Add audio → Trending" in pr.sounds_message([]))
 print("all passed" if not fails else f"{fails} failed")
 note = team_lead_note([{"text": "L1-64 yes", "voice": False, "files": []},
                        {"text": "use the light yellow", "voice": True, "files": ["/c/tg-x.jpg"]}])
@@ -299,5 +359,13 @@ check("filming: moves/alerts only for FILM_NUDGE_CLIENTS (default grad-gig)", sb
 sent.clear(); log = filming.run(FilmSB(copy.deepcopy(vids)), {}, {}, email, texts.append, now_utc=mon, dry=True)
 check("filming: --dry says emails are off and what it would have sent", any(l.startswith("(dry) emails: off; would have sent Grad Gig [week]") for l in log) and sent == [], log)
 check("filming: --dry changes and sends nothing", not any(isinstance(x, tuple) for x in log) and all(l.startswith("(dry)") or l.startswith("film missed") or l.startswith("runway") for l in log), log)
+_mc = {"id": "c1"}
+_card = {"title": "T", "hook": "h", "script": "s", "camera_questions": "q?", "post_date": "2026-12-21"}
+check("cards add: post_time goes on the card", bridge.month_card_row(_mc, dict(_card, post_time="08:00"))["post_time"] == "08:00")
+check("cards add: no post_time leaves it to the client's time", "post_time" not in bridge.month_card_row(_mc, _card))
+try:
+    bridge.month_card_row(_mc, dict(_card, post_time="8am")); check("cards add: a bad post_time is refused", False)
+except ValueError:
+    check("cards add: a bad post_time is refused", True)
 print("all passed" if not fails else f"{fails} failed")
 sys.exit(1 if fails else 0)

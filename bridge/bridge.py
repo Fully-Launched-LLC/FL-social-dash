@@ -34,6 +34,8 @@ Only standard-library Python. ffmpeg is needed for transcription.
 import argparse, datetime as dt, json, os, pathlib, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import filming
+import post_reminders
+import sounds
 import topics
 
 HOME = pathlib.Path.home()
@@ -658,6 +660,9 @@ def month_card_row(c, item):
                     "due_to_film": (d - dt.timedelta(days=10)).isoformat() if d else None,
                     "due_to_edit": (d - dt.timedelta(days=7)).isoformat() if d else None})
         if item.get("format"): row["editor_brief"]["format"] = item["format"]
+        if item.get("post_time"):   # "08:00" in the client's zone (043); post_reminders sends "Post this now" then
+            dt.time.fromisoformat(item["post_time"])
+            row["post_time"] = item["post_time"]
     return row
 
 def add_month_cards(sb, c, items):
@@ -1363,6 +1368,14 @@ def check(sb, verbose=True):
         log += write_posting_queues(sb, st)
     except Exception as e:
         log.append(f"posting queue: {e}")
+    try:   # "Post this now" at each video's slot (Tait, 2026-12-07)
+        log += post_reminders.run(sb, read_env(CONFIG), tg_text, tg_file, sounds.pick)
+    except Exception as e:
+        log.append(f"post reminders: {e}")
+    try:   # this week's trending sounds for those reminders
+        log += sounds.weekly(read_env(CONFIG), tg_text)
+    except Exception as e:
+        log.append(f"sounds: {e}")
     try:   # the weekly local topic finder (Tait, 2026-11-30); runs without Paperclip
         log += topics.weekly(sb, st, read_env(CONFIG), topic_notify, read_env(CONFIG).get("YOUTUBE_API_KEY"), youtube_outliers)
     except Exception as e:
@@ -1504,6 +1517,34 @@ def telegram_send(text, photo=None):
             tg("sendMessage", token, {"chat_id": chat, "text": text[i:i + 4000]})
 
 
+def tg_owner():
+    env, st = read_env(CONFIG), load_state()
+    token, chat = env.get("TELEGRAM_BOT_TOKEN"), st.get("telegram_chat")
+    if not token or not chat:
+        raise RuntimeError("Telegram isn't paired yet (bridge.py telegram pair).")
+    return token, chat
+
+
+def tg_text(text, markup=None):
+    """A message to Tait, optionally with buttons (reply_markup JSON)."""
+    token, chat = tg_owner()
+    for i in range(0, len(text), 4000):
+        last = i + 4000 >= len(text)
+        tg("sendMessage", token, dict({"chat_id": chat, "text": text[i:i + 4000]}, **({"reply_markup": markup} if markup and last else {})))
+
+
+def tg_file(data, name, caption=""):
+    """A file to Tait as a document (full quality, no Telegram compression)."""
+    token, chat = tg_owner()
+    with tempfile.TemporaryDirectory() as d:
+        f = pathlib.Path(d) / name
+        f.write_bytes(data)
+        r = subprocess.run(["curl", "-s", "-F", f"chat_id={chat}", "-F", f"document=@{f}", "-F", f"caption={caption[:1000]}",
+                            f"https://api.telegram.org/bot{token}/sendDocument"], capture_output=True, text=True, timeout=600)
+    if '"ok":true' not in r.stdout.replace(" ", ""):
+        raise RuntimeError(r.stdout[:200] or r.stderr[:200])
+
+
 # ── Telegram: text ideas from the phone ─────────────────────────────────
 def tg(method, token, params=None, raw_url=None):
     url = raw_url or f"https://api.telegram.org/bot{token}/{method}"
@@ -1529,6 +1570,23 @@ def handle_telegram(sb, st, verbose=True):
     for_lead = []
     for u in upd.get("result", []):
         st["telegram_offset"] = u["update_id"] + 1
+        cq = u.get("callback_query")
+        if cq:   # ✅ Posted / ⏰ on a "Post this now" reminder (post_reminders.py)
+            if owner and (cq.get("message") or {}).get("chat", {}).get("id") == owner and str(cq.get("data", "")).startswith("rp:"):
+                try:
+                    answer = post_reminders.handle_button(sb, cq["data"])
+                except Exception as e:
+                    answer = f"That didn't work: {e}"
+                tg("answerCallbackQuery", token, {"callback_query_id": cq["id"], "text": answer[:190]})
+                if answer.startswith("Marked posted") or answer.startswith("Already"):
+                    try:
+                        tg("editMessageReplyMarkup", token, {"chat_id": owner, "message_id": cq["message"]["message_id"],
+                                                               "reply_markup": json.dumps({"inline_keyboard": []})})
+                    except Exception:
+                        pass
+                tg("sendMessage", token, {"chat_id": owner, "text": answer})
+                log.append(f"telegram button: {answer}")
+            continue
         msg = u.get("message") or {}
         chat = (msg.get("chat") or {}).get("id")
         text = (msg.get("text") or msg.get("caption") or "").strip()
@@ -1888,6 +1946,10 @@ def main(argv=None):
     pp.add_argument("--month", required=True, help="YYYY-MM"); pp.add_argument("--file", required=True); pp.add_argument("--brief")
     yt = sub.add_parser("youtube"); yt.add_argument("action", choices=["outliers"]); yt.add_argument("--query", required=True)
     yt.add_argument("--days", type=int, default=180); yt.add_argument("--max", type=int, default=25)
+    rp = sub.add_parser("reminders", help="'Post this now' reminders: what's coming (due) or run one round now (run)")
+    rp.add_argument("action", choices=["due", "run", "test"]); rp.add_argument("--id", help="test: the card to preview")
+    sd = sub.add_parser("sounds", help="trending sounds for the reminders: refresh now, list them, or pick for a card")
+    sd.add_argument("action", choices=["refresh", "list", "pick"]); sd.add_argument("--client", default="tait-allen"); sd.add_argument("--id")
     tgp = sub.add_parser("telegram"); tgp.add_argument("action", choices=["pair", "send", "inbox"])
     tgp.add_argument("text", nargs="?"); tgp.add_argument("--photo")
     sj = sub.add_parser("start", help="start a stage by hand for any client (existing ones too)")
@@ -2035,6 +2097,45 @@ def main(argv=None):
         key = read_env(CONFIG).get("YOUTUBE_API_KEY")
         if not key: sys.exit(f"Add YOUTUBE_API_KEY to {CONFIG} (a free key from Google Cloud).")
         print(youtube_outliers(key, a.query, a.days, a.max))
+    elif a.cmd == "reminders" and a.action == "test":
+        if not a.id: sys.exit("--id <card id> needed")
+        v = sb.select("social_videos", f"select=id,client_id,title,status,content_type,platform,caption,on_screen_caption,post_date,editor_brief&id=eq.{a.id}")[0]
+        c = sb.select("social_clients", f"select=id,name,slug&id=eq.{v['client_id']}")[0]
+        print("\n".join(post_reminders.send(sb, v, c, dt.datetime.now(dt.timezone.utc), tg_text, tg_file, sounds.pick, test=True)) or "Sent a TEST reminder to Telegram.")
+    elif a.cmd == "reminders" and a.action == "run":
+        print("\n".join(post_reminders.run(sb, read_env(CONFIG), tg_text, tg_file, sounds.pick)) or "Nothing to send right now.")
+    elif a.cmd == "reminders":
+        env = read_env(CONFIG)
+        on = post_reminders.enabled(env)
+        try:
+            cs = [c for c in sb.select("social_clients", "select=id,name,slug,posts_per_week,post_time,post_timezone&status=eq.active") if c["slug"] in on]
+        except RuntimeError as e:
+            sys.exit("Run migration 043 (supabase/migrations/043_post_times.sql) in the Supabase SQL Editor first." if "post_time" in str(e) else str(e))
+        if not cs:
+            sys.exit("No clients have reminders on (POST_REMINDER_CLIENTS in bridge.env).")
+        vids = sb.select("social_videos", f"select=id,client_id,title,status,content_type,caption,post_date,post_time,editor_brief&status=eq.ready_to_post&client_id=in.({','.join(c['id'] for c in cs)})&order=post_date.asc.nullslast")
+        now_ = dt.datetime.now(dt.timezone.utc)
+        acts = {v["id"]: a for a, v, c in post_reminders.plan(vids, cs, now_)}
+        by = {c["id"]: c for c in cs}
+        for v in vids:
+            if v.get("content_type") == "linkedin_post":
+                continue
+            c = by[v["client_id"]]; d = post_reminders.due_at(v, c)
+            r = (v.get("editor_brief") or {}).get("postReminder") or {}
+            state = acts.get(v["id"]) or ("sent " + r["sentAt"][:16] if r.get("sentAt") and r.get("slot") == post_reminders.slot_key(v, c) else "waiting")
+            print(f"{post_reminders.nice_when(d) if d else 'no date (gets the next open day)':28} {c['name']}: {v['title']}  [{state}]{'' if (v.get('caption') or '').strip() else '  (no caption yet)'}")
+    elif a.cmd == "sounds" and a.action == "refresh":
+        print("\n".join(sounds.refresh(read_env(CONFIG), only=a.client)))
+    elif a.cmd == "sounds" and a.action == "list":
+        got = sounds.load_store().get(a.client) or {}
+        print(f"Refreshed {got.get('refreshedAt', 'never')[:16]}")
+        for s_ in got.get("sounds", []):
+            print(f"[{s_['pool']:5}] {s_['reels']:2} reels  {s_['song']} – {s_['artist']}  {s_['link']}")
+    elif a.cmd == "sounds":
+        if not a.id: sys.exit("--id <card id> needed")
+        v = sb.select("social_videos", f"select=id,client_id,title,caption,on_screen_caption&id=eq.{a.id}")[0]
+        c = sb.select("social_clients", f"select=id,name,slug&id=eq.{v['client_id']}")[0]
+        print(post_reminders.sounds_message(sounds.pick(v, c)))
     elif a.cmd == "telegram" and a.action == "send":
         telegram_send(a.text or sys.stdin.read(), a.photo); print("sent")
     elif a.cmd == "telegram" and a.action == "inbox":

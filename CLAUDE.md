@@ -95,6 +95,20 @@ last.
    and the queue lists them (type linkedin_post, caption = the whole post,
    photo link), so a client's agent pulls everything from one folder; a
    "READ ME - how to use this folder.txt" explains the queue.
+   2026-12-07: **"Post this now" reminders** (Tait: "message me the moment
+   it's supposed to be posted ... say, 'Post this now'", with the caption
+   and trending audio to add). Still manual: the bridge only reminds. Each
+   approved video's slot is `post_date` + `post_time` (the card's, else the
+   client's `post_time`, in `post_timezone`; migration 043; Tait Allen 10:00
+   America/New_York), a video approved without a date gets the next open
+   posting day, and at the slot `bridge/post_reminders.py` texts Tait the
+   video, caption and 2-3 trending sounds (`bridge/sounds.py`: a weekly Apify
+   read of the creators in `bridge/sound-sources.json`, a named exception to
+   principle 5 like the topic finder; Claude on his Mac picks the ones that
+   fit). ✅ Posted on Telegram marks the card posted. Only clients in
+   `POST_REMINDER_CLIENTS` (bridge.env, default tait-allen). The time shows
+   on the calendar, on Videos to post, and is set in Approve & add captions
+   and on a Ready to post card.
 
 ## The business model — two systems, one pipeline
 
@@ -411,7 +425,9 @@ fully-social-os/
                                added_by; clients read/add to their own
                                board, change only what they added), 042
                                (social_clients.posts_per_week: the
-                               Posting plan's target; Grad Gig 5)
+                               Posting plan's target; Grad Gig 5), 043
+                               (post_time on cards and clients,
+                               post_timezone: "Post this now" reminders)
     crm/                       013_team_only_access.sql: the CRM's team-only
                                RLS fix (same Supabase project), with its test
   api/                        Vercel serverless functions (no npm deps):

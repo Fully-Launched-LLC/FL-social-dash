@@ -320,12 +320,15 @@ async function loadLiveData() {
       skipClientReview: !!c.skip_client_review,   // opted out of reviewing (038)
       personalBrand: !!c.personal_brand,     // personal brand (041): Your voice onboarding, Random Video Dump, Idea Drop
       postsPerWeek: c.posts_per_week || null,   // Posting plan target (042); null = none
+      postTime: c.post_time || null, postTimezone: c.post_timezone || null,   // usual posting time + zone (043)
       driveFolders: { footageUploads: f.footage_uploads, finalEdits: f.final_edits, brandVoice: f.brand_voice,
         root: f.root, importantDocuments: f.important_documents, previousContent: f.previous_content, randomVideos: f.random_videos },
     };
   });
   CLIENT_BY_ID = {};
   CLIENTS.forEach(c => { CLIENT_BY_ID[c.id] = c; });
+  // The posting-time fields appear once migration 043 is run (before that, saving one would fail).
+  POST_TIME_READY = (clientsRes.data || []).some(c => "post_time" in c);
   EDITORS = editorsRes.data || [];
   EDITOR_BY_ID = {};
   EDITORS.forEach(e => { EDITOR_BY_ID[e.id] = e; });
@@ -467,6 +470,22 @@ function operatorReview(id) {
 // Approving an edit is where the posting details go on: caption,
 // on-screen caption, platforms and post date, then it's off to the client
 // for final approval. Clears the revisions and note — they're done.
+let POST_TIME_READY = false;
+// The time box for a post (043): blank = the client's usual time. Saved only
+// when it differs from that, so changing the client's time moves every card
+// still on the default.
+function postTimeField(v, client) {
+  if (!POST_TIME_READY) return "";
+  const tz = client.postTimezone ? " (" + (TZ_SHORT[client.postTimezone] || client.postTimezone) + ")" : "";
+  return `<div>${lbl("Post time" + tz + ". The Telegram reminder goes out then")}<input type="time" data-f="postTime" value="${escapeHtml(postTimeOf(v, client))}" style="width:100%"></div>`;
+}
+function postTimeValue(box, client) {
+  const el = box.querySelector('[data-f="postTime"]');
+  if (!el) return {};
+  const t = el.value || null, usual = client.postTime ? String(client.postTime).slice(0, 5) : null;
+  return { postTime: t && t !== usual ? t : null };
+}
+
 function approveEdit(id) {
   const x = findVideo(id);
   if (!x) return;
@@ -484,6 +503,7 @@ function approveEdit(id) {
     ${textField("caption", "Caption (the post caption)", v.caption || ((v.editorBrief || {}).captionDraft || {}).caption, 5)}
     ${textField("platform", "Platforms (comma-separated)", (v.platform || []).join(", "))}
     ${dateField("postDate", "Post date", v.postDate)}
+    ${postTimeField(v, x.client)}
     <div class="auth-error" id="aeError"></div>
     <div style="display:flex;gap:8px;margin-top:8px">
       <button class="primary" id="aeSave">${escapeHtml(sendLabel)}</button>
@@ -498,7 +518,7 @@ function approveEdit(id) {
     const caption = box.querySelector('[data-f="caption"]').value.trim() || null;
     const onScreenCaption = box.querySelector('[data-f="onScreenCaption"]').value.trim() || null;
     const editorBrief = Object.assign({}, v.editorBrief, { revisions: null, captionLater: !caption });
-    const ok = await updateVideo(id, { caption, onScreenCaption, platform, editorBrief, postDate: box.querySelector('[data-f="postDate"]').value || null, note: null, status: toPost ? "ready_to_post" : "client_review" });
+    const ok = await updateVideo(id, Object.assign({ caption, onScreenCaption, platform, editorBrief, postDate: box.querySelector('[data-f="postDate"]').value || null, note: null, status: toPost ? "ready_to_post" : "client_review" }, postTimeValue(box, x.client)));
     if (ok) closeVideoModal(); else { e.target.disabled = false; e.target.textContent = "Add caption later"; }
   };
   box.querySelector("#aeSave").onclick = async e => {
@@ -508,7 +528,7 @@ function approveEdit(id) {
     const platform = box.querySelector('[data-f="platform"]').value.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
     const onScreenCaption = box.querySelector('[data-f="onScreenCaption"]').value.trim() || null;
     const editorBrief = Object.assign({}, v.editorBrief, { revisions: null, captionLater: false });
-    const ok = await updateVideo(id, { caption, onScreenCaption, platform, editorBrief, postDate: box.querySelector('[data-f="postDate"]').value || null, note: null, status: toPost ? "ready_to_post" : "client_review" });
+    const ok = await updateVideo(id, Object.assign({ caption, onScreenCaption, platform, editorBrief, postDate: box.querySelector('[data-f="postDate"]').value || null, note: null, status: toPost ? "ready_to_post" : "client_review" }, postTimeValue(box, x.client)));
     if (ok) closeVideoModal(); else { e.target.disabled = false; e.target.textContent = sendLabel; }
   };
 }
@@ -739,10 +759,15 @@ function openOperatorVideoModal(id) {
   // copy, mark posted, and abandon"). Review copy is for one last change.
   // The post date can be changed right on the card.
   if (x.video.status === "ready_to_post") {
-    openVideoModal(x.client, x.video, { actionsHtml: operatorActionsHtml(x, true) + abandon, editPostDate: true });
+    openVideoModal(x.client, x.video, { actionsHtml: operatorActionsHtml(x, true) + abandon, editPostDate: true, editPostTime: POST_TIME_READY });
     const pd = document.getElementById("vmPostDate");
     if (pd) pd.onchange = async () => {
       if (await updateVideo(id, { postDate: pd.value || null })) openOperatorVideoModal(id);
+    };
+    const pt = document.getElementById("vmPostTime");
+    if (pt) pt.onchange = async () => {
+      const usual = x.client.postTime ? String(x.client.postTime).slice(0, 5) : null;
+      if (await updateVideo(id, { postTime: pt.value && pt.value !== usual ? pt.value : null })) openOperatorVideoModal(id);
     };
     return;
   }
@@ -1175,7 +1200,7 @@ function postCardHtml(x) {
       <div class="row" style="border:none;padding:0">
         <div class="left"><b class="video-card" style="display:inline-block" onclick="openOperatorVideoModal('${v.id}')">${escapeHtml(v.title || "(untitled)")}</b>
           <div class="meta">${escapeHtml(x.client.name)} · LinkedIn post${v.photoPath ? " · with a photo" : ""}</div></div>
-        <span class="badge" style="background:var(--card2);color:${v.postDate && v.postDate < todayISO() ? "var(--red)" : "var(--ink)"}">Post ${escapeHtml(v.postDate || "— no date")}</span>
+        <span class="badge" style="background:var(--card2);color:${v.postDate && v.postDate < todayISO() ? "var(--red)" : "var(--ink)"}">Post ${escapeHtml(v.postDate ? v.postDate + (postTimeLabel(v, x.client) ? " " + postTimeLabel(v, x.client) : "") : "— no date")}</span>
       </div>
       ${CLIENT_APPROVED[v.id] ? `<div class="meta" style="margin-top:6px;color:var(--green)">✓ ${escapeHtml(x.client.name)} approved it (${escapeHtml(new Date(CLIENT_APPROVED[v.id]).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }))}).</div>` : ""}
       ${v.caption ? `<div style="margin-top:8px;white-space:pre-wrap;font-size:0.9rem;max-height:180px;overflow:auto">${escapeHtml(v.caption)}</div>` : ""}
@@ -1185,7 +1210,7 @@ function postCardHtml(x) {
       <div class="row" style="border:none;padding:0">
         <div class="left"><b class="video-card" style="display:inline-block" onclick="openOperatorVideoModal('${v.id}')">${escapeHtml(v.title || "(untitled)")}</b>
           <div class="meta">${escapeHtml(x.client.name)}${(v.platform || []).length ? " · " + escapeHtml(v.platform.join(" · ")) : ""}</div></div>
-        <span class="badge" style="background:var(--card2);color:${v.postDate && v.postDate < todayISO() ? "var(--red)" : "var(--ink)"}">Post ${escapeHtml(v.postDate || "— no date")}</span>
+        <span class="badge" style="background:var(--card2);color:${v.postDate && v.postDate < todayISO() ? "var(--red)" : "var(--ink)"}">Post ${escapeHtml(v.postDate ? v.postDate + (postTimeLabel(v, x.client) ? " " + postTimeLabel(v, x.client) : "") : "— no date")}</span>
       </div>
       ${CLIENT_APPROVED[v.id] ? `<div class="meta" style="margin-top:6px;color:var(--green)">✓ ${escapeHtml(x.client.name)} approved it (${escapeHtml(new Date(CLIENT_APPROVED[v.id]).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }))}). No more edits necessary.</div>` : ""}
       ${v.onScreenCaption ? `<div style="margin-top:8px"><b style="display:block;font-size:0.72rem;text-transform:uppercase;color:var(--sub);margin-bottom:3px">On-screen caption</b><div style="white-space:pre-wrap;font-size:0.9rem">${escapeHtml(v.onScreenCaption)}</div></div>` : ""}
@@ -1302,7 +1327,7 @@ function openClientPanel(clientId) {
       <option value="self-serve" ${c.clientSystem === "self-serve" ? "selected" : ""}>The client films — they film ideas and upload the footage</option>
       <option value="concierge" ${c.clientSystem === "concierge" ? "selected" : ""}>We film — they approve ideas; we film or already have the footage</option>
     </select>
-    ${lbl("Posts per week (videos; the Content Calendar's Posting plan shows the gaps. Blank = no target)")}<input type="number" id="cpPerWeek" min="1" max="7" step="1" value="${c.postsPerWeek || ""}" placeholder="e.g. 5" style="width:120px;margin-bottom:10px">
+    ${lbl("Posts per week (videos; the Content Calendar's Posting plan shows the gaps. Blank = no target)")}<input type="number" id="cpPerWeek" min="1" max="21" step="1" value="${c.postsPerWeek || ""}" placeholder="e.g. 5" style="width:120px;margin-bottom:10px">
     <label style="display:flex;gap:8px;align-items:flex-start;margin:0 0 12px;font-size:0.9rem"><input type="checkbox" id="cpSkipOnboarding" ${c.skipOnboarding ? "checked" : ""} style="width:auto;margin-top:3px">
       <span>Already onboarded: their invite only asks for a password, then opens their dashboard and the walkthrough (no brand, voice memo or footage steps)</span></label>
     ${lbl("Client's main Google Drive folder (link)")}<input type="text" id="cpRoot" value="${escapeHtml(f.root || "")}" style="width:100%;margin-bottom:10px">
@@ -1357,7 +1382,7 @@ function openClientPanel(clientId) {
     // Posts per week (042): only sent when set (or being cleared), so the form still saves before 042 runs.
     const perWeekRaw = document.getElementById("cpPerWeek").value.trim();
     const perWeek = perWeekRaw ? Math.round(Number(perWeekRaw)) : null;
-    if (perWeekRaw && !(perWeek >= 1 && perWeek <= 7)) { document.getElementById("cpError").textContent = "Posts per week is 1 to 7 (or blank for no target)."; return; }
+    if (perWeekRaw && !(perWeek >= 1 && perWeek <= 21)) { document.getElementById("cpError").textContent = "Posts per week is 1 to 21 (over 7 means more than one a day; blank for no target)."; return; }
     if (perWeek || c.postsPerWeek) skipField.posts_per_week = perWeek;
     const contact = {
       contact_name: document.getElementById("cpContactName").value.trim() || null,
