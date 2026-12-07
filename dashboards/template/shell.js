@@ -166,6 +166,17 @@ function calendarEntries(x) {
   return out;
 }
 
+// Posting time (migration 043; Tait, 2026-12-07): a post's slot is its date
+// plus the card's time, else the client's usual time, in the client's zone.
+// The bridge sends "Post this now" on Telegram at that moment (post_reminders.py).
+const TZ_SHORT = { "America/New_York": "ET", "America/Chicago": "CT", "America/Denver": "MT", "America/Los_Angeles": "PT", "Asia/Manila": "Manila" };
+function postTimeOf(v, client) { const t = v.postTime || (client && client.postTime); return t ? String(t).slice(0, 5) : ""; }
+function niceTime(t) { const [h, m] = t.split(":").map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; }
+function postTimeLabel(v, client) {
+  const t = postTimeOf(v, client);
+  return t ? niceTime(t) + (client && client.postTimezone ? " " + (TZ_SHORT[client.postTimezone] || client.postTimezone) : "") : "";
+}
+
 // One calendar entry as a color block: blue to post, red to approve, purple
 // for the edit, green to film (the .k-<kind> classes in shell.css). A post
 // lists every platform it goes out on. Overdue deadlines get a gold ring and
@@ -175,7 +186,7 @@ function calEntryChip(e, { showClient, onclick }) {
   const overdue = !e.done && e.date < todayISO();
   const where = plats.map(p => (PLATFORMS[p] || { name: p }).name).join(", ");
   const tip = `${CAL_KINDS[e.kind].label}${where ? " on " + where : ""}: ${v.title || "(untitled)"} (${STATUS_LABEL[v.status] || v.status})${overdue ? ". Overdue" : ""}`;
-  const sub = [overdue ? "Overdue" : "", CAL_KINDS[e.kind].label, showClient ? e.x.client.name : ""].filter(Boolean).join(" · ");
+  const sub = [overdue ? "Overdue" : "", CAL_KINDS[e.kind].label + (e.kind === "post" && postTimeLabel(v, e.x.client) ? " " + postTimeLabel(v, e.x.client) : ""), showClient ? e.x.client.name : ""].filter(Boolean).join(" · ");
   const cls = ["cal-block", "video-card", "k-" + e.kind, overdue ? "cal-overdue" : "", e.done ? "cal-done" : ""].join(" ");
   return `<div class="${cls}" title="${escapeHtml(tip)}" onclick="${onclick}('${v.id}')">
     <div class="t">${e.done ? "✓ " : ""}${escapeHtml(v.title || "(untitled)")}</div><div class="s">${escapeHtml(sub)}</div>${e.kind === "post" ? platformPills(plats) : ""}</div>`;
@@ -238,6 +249,9 @@ function calendarByDay(videos, state) {
 // Days are 0 = Sunday … 6 = Saturday.
 const CADENCE_DAYS = { 1: [3], 2: [2, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
 function cadenceDays(perWeek) { return CADENCE_DAYS[Math.max(1, Math.min(7, perWeek | 0))] || CADENCE_DAYS[5]; }
+// Over 7 a week (Fully Launched: 21 = 3 a day, Tait 2026-12-07), every day is
+// a posting day and each day needs this many videos (043 allows up to 21).
+function cadencePerDay(perWeek) { return (perWeek | 0) > 7 ? Math.ceil((perWeek | 0) / 7) : 1; }
 // Where a video is, in the words and colours of the posting plan.
 const CADENCE_STAGES = {
   posted:  { label: "Posted" },
@@ -281,16 +295,17 @@ function cadenceWeeks(videos, perWeek, firstMonday, weeks, today) {
   today = today || todayISO();
   const days = cadenceDays(perWeek), byDate = {};
   videos.filter(isCadenceVideo).filter(x => x.video.postDate).forEach(x => (byDate[x.video.postDate] = byDate[x.video.postDate] || []).push(x));
-  Object.values(byDate).forEach(list => list.sort((a, b) => (a.video.title || "").localeCompare(b.video.title || "", undefined, { numeric: true })));
+  Object.values(byDate).forEach(list => list.sort((a, b) => String(a.video.postTime || "").localeCompare(String(b.video.postTime || "")) || (a.video.title || "").localeCompare(b.video.title || "", undefined, { numeric: true })));
+  const need = cadencePerDay(perWeek);
   return Array.from({ length: weeks }, (_, w) => {
     const start = addDaysISO(firstMonday, 7 * w);
     const all = Array.from({ length: 7 }, (_, i) => {
       const date = addDaysISO(start, i), dow = (i + 1) % 7;
-      return { date, dow, slot: days.includes(dow), videos: byDate[date] || [], past: date < today };
+      return { date, dow, slot: days.includes(dow), need, videos: byDate[date] || [], past: date < today };
     });
     const shown = all.filter(d => d.slot || d.videos.length);
     const planned = all.reduce((n, d) => n + d.videos.length, 0);
-    return { start, end: addDaysISO(start, 6), days: shown, planned, target: days.length };
+    return { start, end: addDaysISO(start, 6), days: shown, planned, target: need > 1 ? (perWeek | 0) : days.length };
   });
 }
 // The numbers at the top of the posting plan, from today.
@@ -305,7 +320,7 @@ function cadenceSummary(videos, perWeek, today) {
   const ahead = weeks.flatMap(w => w.days).filter(d => d.slot && d.date >= today);
   let runway = 0, through = null;
   for (const d of ahead) {
-    if (!d.videos.some(x => ["ready_to_post", "posted"].includes(x.video.status))) break;
+    if (d.videos.filter(x => ["ready_to_post", "posted"].includes(x.video.status)).length < (d.need || 1)) break;
     runway++; through = d.date;
   }
   const horizon = addDaysISO(today, 28), next = ahead.filter(d => d.date < horizon);
@@ -313,7 +328,7 @@ function cadenceSummary(videos, perWeek, today) {
     runway, through,
     runwayDays: through ? Math.round((new Date(through + "T00:00:00") - new Date(today + "T00:00:00")) / 864e5) + 1 : 0,
     thisWeek: weeks[0].planned, target: weeks[0].target,
-    empty: next.filter(d => !d.videos.length).length,
+    empty: next.reduce((n, d) => n + Math.max(0, (d.need || 1) - d.videos.length), 0),
     atRisk: next.filter(d => d.videos.length && d.videos.every(x => cadenceAtRisk(x, today))).length,
   };
 }
@@ -341,7 +356,9 @@ function cadenceGridHtml(weeks, today, opts) {
     const cells = w.days.map(d => {
       const head = `<div class="cad-day${d.date === today ? " today" : ""}">${new Date(d.date + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" })} <b>${Number(d.date.slice(8))}</b></div>`;
       let body;
-      if (d.videos.length) body = d.videos.map(x => cadenceBlock(x, today, opts)).join("") + (d.videos.length > 1 ? `<div class="cad-note">${d.videos.length} on one day</div>` : "");
+      const short = Math.max(0, (d.need || 1) - d.videos.length);
+      if (d.videos.length) body = d.videos.map(x => cadenceBlock(x, today, opts)).join("") + (d.videos.length > (d.need || 1) ? `<div class="cad-note">${d.videos.length} on one day</div>` : "")
+        + (short && !d.past && d.slot ? (opts.onEmpty ? `<button class="cad-empty" onclick="${opts.onEmpty}('${d.date}')">${short} more to plan<span>+ Plan one</span></button>` : `<div class="cad-empty">${short} more to plan</div>`) : "");
       else if (d.past) body = `<div class="cad-empty missed">Nothing posted</div>`;
       else body = opts.onEmpty
         ? `<button class="cad-empty" onclick="${opts.onEmpty}('${d.date}')">No video planned<span>+ Plan one</span></button>`
@@ -438,7 +455,7 @@ const VIDEO_COLUMNS = {
   hook: "hook", overview: "overview", outline: "outline", body: "body", concept: "concept",
   filmingDirection: "filming_instructions", caption: "caption", note: "note",
   status: "status", editorId: "editor_id", editorBrief: "editor_brief",
-  dueToFilm: "due_to_film", dueToEdit: "due_to_edit", postDate: "post_date",
+  dueToFilm: "due_to_film", dueToEdit: "due_to_edit", postDate: "post_date", postTime: "post_time",
   finalCutUrl: "final_cut_url", onScreenCaption: "on_screen_caption", filmedBy: "filmed_by",
   conceptApprovedBy: "concept_approved_by", conceptApprovedAt: "concept_approved_at",
   clientRevisionRounds: "client_revision_rounds",
@@ -480,7 +497,7 @@ const clientRoundsUsed = v => (v.clientRevisionRounds || 0) >= REVISION_ROUNDS;
 // Gate-1 columns are deliberately absent — use the approve_concept action,
 // so every approval is stamped and logged.
 const VIDEO_WRITABLE = ["clientId","title","platform","hook","overview","outline","body","concept",
-  "filmingDirection","caption","note","status","editorId","editorBrief","dueToFilm","dueToEdit","postDate","finalCutUrl","onScreenCaption","filmedBy","clientRevisionRounds","cameraQuestions",
+  "filmingDirection","caption","note","status","editorId","editorBrief","dueToFilm","dueToEdit","postDate","postTime","finalCutUrl","onScreenCaption","filmedBy","clientRevisionRounds","cameraQuestions",
   "contentType","hookOptions","photoPath"];
 
 function videoFromRow(row) {
@@ -1422,6 +1439,8 @@ function openVideoModal(client, video, opts) {
       <div><div class="lbl">Post date</div>${opts.editPostDate
         ? `<input type="date" id="vmPostDate" value="${escapeHtml(video.postDate || "")}" title="Change the post date" style="width:100%">`
         : escapeHtml(video.postDate || "—")}</div>
+      ${opts.editPostTime ? `<div><div class="lbl">Post time${client.postTimezone ? " (" + escapeHtml(TZ_SHORT[client.postTimezone] || client.postTimezone) + ")" : ""}</div><input type="time" id="vmPostTime" value="${escapeHtml(postTimeOf(video, client))}" title="Change the posting time: the Telegram reminder goes out then" style="width:100%"></div>`
+        : postTimeLabel(video, client) ? `<div><div class="lbl">Post time</div>${escapeHtml(postTimeLabel(video, client))}</div>` : ""}
     </div>
 
     ${modalField("Overview", video.overview)}

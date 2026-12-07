@@ -1,0 +1,7 @@
+{
+  "_how": "Instagram accounts whose recent reels show which sounds are trending, per client (portal address). niche = creators in the client's lane; broad = big accounts that ride general trends. The bridge reads them once a week with Apify (bridge/sounds.py). Tait approves this list; edit it any time.",
+  "tait-allen": {
+    "niche": [],
+    "broad": []
+  }
+}
