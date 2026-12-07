@@ -6,7 +6,7 @@
 
 **The month (posts 2026-10-19 to 2026-11-15):** every week, 5 category videos (Monday to Friday, AI Systems, Social Media, Websites and E-commerce taking turns), 4 Building Fully Launched videos (Tuesday, Thursday, Saturday, Sunday), 1 Authority Hacking video (Wednesday), and 1 YouTube video in the month. Film by 14 days before posting, edit by 7 days before.
 
-**Rules for every script (Tait, 2026-10-05):** no prices, no client names (say what we did and the result), the CTA goes in the caption, not the script. Every script runs on tension loops: a question opened in the hook, a rehook every 10 to 15 seconds, every loop closed at the end.
+**Rules for every script (Tait, 2026-10-05):** no client names (say what we did and the result), never a client's private prices (our own prices are fine, Tait 2026-12-07), the CTA goes in the caption, not the script. Every script runs on tension loops: a question opened in the hook, a rehook every 10 to 15 seconds, every loop closed at the end.
 
 **Each idea has:** Hook · Category · Format · Perspective · Framework · Seed (the exact line it comes from) · The idea · Outline · Script · Loops · Ask on camera · CTA (for the caption) · Source.
 

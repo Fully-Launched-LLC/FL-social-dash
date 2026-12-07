@@ -61,7 +61,7 @@ Documents approved 2026-10-05 (Tait: "Identity doc looks good").
 
 ## Do / don't
 - Don't: invent client facts, results or numbers beyond what's in the sources.
-- Don't: share prices in any content. [Tait, 2026-10-05]
+- Prices: Fully Launched's own prices are fine in content. Never a client's private prices (what a client pays, their deal, their numbers). [Tait, 2026-12-07: "no prices are fine. i just dont want to talk about our clients private prices"; replaces the 2026-10-05 no-prices rule]
 - Don't: name clients (people or businesses) in any content. Share what we did and the result. [Tait, 2026-10-05]
 - Don't: write call-to-action words into scripts. Tait puts the CTA in the caption. [Tait, 2026-10-05]
 - "What if it breaks?" Our team will fix it easily. [Tait, 2026-10-05]
