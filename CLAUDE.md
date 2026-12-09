@@ -953,6 +953,14 @@ plan" makes a draft plan the bridge picks up. Automatic plans start with
 December 2026 (installed after the 10th). The older board below is the
 **Unsent cards** tab.
 
+The page is two columns (Tait, 2026-12-09, after Sandcastles' Ideas
+page): **Inbox** (every open idea: new, or in a plan) and **Ready to go**.
+**Approve →** sets the idea's status to `approved` (it moves right);
+**← Back to inbox** sets it back to `new`. A **Search ideas** box narrows
+both columns. Each card shows its format as a tag, the title, any notes,
+where it came from and how long ago. No migration (`approved` already
+exists); `tests/ideas-db.test.mjs`.
+
 **The local topic finder** (Tait, 2026-11-30: "I need a better way to find
 good topics that Grad Gig can talk about"; "do all of that"). Generic niche
 research ran dry for a local service business, so `bridge/topics.py` looks

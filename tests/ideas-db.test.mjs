@@ -2,6 +2,8 @@
 // Tait, 2026-10-22: just a place to drop ideas, star the ones to use soon,
 // filter by client (migration 034 for stars). Add (with a screenshot), star
 // and unstar, ideas on a card drop off, edit, delete. Operators only.
+// Tait, 2026-12-09: Inbox | Ready to go columns (Approve / Back to inbox)
+// and a search box.
 import { freshDb, makeHarness, checker, pickFile } from "./harness.mjs";
 
 const db = await freshDb();
@@ -24,14 +26,16 @@ chk("client can't read ideas", !(await as(CL, `select * from social_ideas`)).dat
 const op = await openPage("operator/dashboard.html", OP, "https://fl.test/operator/dashboard.html");
 const d = op.d;
 d.querySelector('.nav-item[data-view="ideabank"]').click(); await settle();
-const rows = () => [...d.querySelectorAll("#ideaDb [data-idea]")].map(r => r.querySelector(".idea-text > div").textContent);
+const rows = () => [...d.querySelectorAll("#ideaDb [data-idea]")].map(r => r.querySelector(".idea-title").textContent);
+const col = n => [...d.querySelectorAll("#ideaDb .idea-col")[n].querySelectorAll("[data-idea] .idea-title")].map(e => e.textContent);
 const page = () => d.getElementById("view-ideabank").textContent;
-chk("just ideas: no status, source or search filters, no old board", !d.getElementById("ideaStatus") && !d.getElementById("ideaSource") && !d.getElementById("ideaQ") && !d.getElementById("ideaBoard") && !d.getElementById("ideaTabs"));
+chk("no status or source filters, no old board; one search box", !d.getElementById("ideaStatus") && !d.getElementById("ideaSource") && !d.getElementById("ideaQ") && !d.getElementById("ideaBoard") && !d.getElementById("ideaTabs") && !!d.getElementById("ideaSearch"));
+chk("two columns: Inbox and Ready to go", [...d.querySelectorAll("#ideaDb .idea-col h2")].map(h => h.firstChild.textContent.trim()).join() === "Inbox,Ready to go");
 chk("only Add idea at the top", [...d.querySelectorAll("#view-ideabank .page-actions button")].map(b => b.textContent).join() === "+ Add idea");
 chk("every client's ideas, with the client named", rows().length === 2 && page().includes("Grad Gig") && page().includes("Fully Launched"), rows());
-chk("each idea has only Star and Edit", [...d.querySelectorAll("#ideaDb [data-idea]")].every(r => [...r.querySelectorAll("button")].map(b => b.textContent).join() === "☆,Edit"));
+chk("each inbox idea has Star, Edit and Approve", [...d.querySelectorAll("#ideaDb [data-idea]")].every(r => [...r.querySelectorAll("button")].map(b => b.textContent).join() === "☆,Edit,Approve →"));
 d.querySelector(`#ideaClients .chip[data-c="${GG}"]`).click(); await settle();
-chk("client filter on the page narrows it", JSON.stringify(rows()) === JSON.stringify(["From r/Naperville"]) && d.querySelector(`#globalClientFilter .chip[data-c="${GG}"]`).classList.contains("active"), rows());
+chk("client filter on the page narrows it", JSON.stringify(rows()) === JSON.stringify(["Is it too small to hire someone?"]) && d.querySelector(`#globalClientFilter .chip[data-c="${GG}"]`).classList.contains("active"), rows());
 
 // Add an idea with a screenshot.
 [...d.querySelectorAll("#view-ideabank .page-actions button")].find(b => b.textContent === "+ Add idea").click(); await settle();
@@ -52,15 +56,26 @@ const btnIn = (title, txt) => [...[...d.querySelectorAll("#ideaDb [data-idea]")]
 btnIn("Naperville", "☆").click(); await settle(); await new Promise(r => setTimeout(r, 20)); await settle();
 const st = (await db.query(`select starred, starred_at from social_ideas where title like 'Is it too small%'`)).rows[0];
 chk("star saves with the time", st.starred === true && !!st.starred_at, st);
-chk("starred idea goes to the top", rows()[0] === "From r/Naperville" && !!btnIn("Naperville", "★"), rows());
+chk("starred idea goes to the top", rows()[0] === "Is it too small to hire someone?" && !!btnIn("Naperville", "★"), rows());
 chk("sidebar shows the starred count", d.getElementById("navBankN").textContent === "★ 1" && !d.getElementById("navBankN").hidden);
 btnIn("Naperville", "★").click(); await settle(); await new Promise(r => setTimeout(r, 20)); await settle();
 chk("unstar saves", (await db.query(`select starred, starred_at from social_ideas where title like 'Is it too small%'`)).rows[0].starred === false && rows()[0].startsWith("Snow rules"));
 
+// Approve moves an idea to Ready to go; Back to inbox returns it.
+btnIn("Naperville", "Approve →").click(); await settle(); await new Promise(r => setTimeout(r, 20)); await settle();
+chk("approve saves status approved", (await db.query(`select status from social_ideas where title like 'Is it too small%'`)).rows[0].status === "approved");
+chk("approved idea sits in Ready to go", col(1).join() === "Is it too small to hire someone?" && !col(0).includes("Is it too small to hire someone?"), [col(0), col(1)]);
+btnIn("Naperville", "← Back to inbox").click(); await settle(); await new Promise(r => setTimeout(r, 20)); await settle();
+chk("back to inbox saves status new", (await db.query(`select status from social_ideas where title like 'Is it too small%'`)).rows[0].status === "new" && !col(1).length && col(0).includes("Is it too small to hire someone?"));
+// Search narrows both columns.
+const sb = d.getElementById("ideaSearch"); sb.value = "snow"; sb.dispatchEvent(new op.w.Event("input")); await settle();
+chk("search narrows the list", rows().join() === "Snow rules for seniors.", rows());
+sb.value = ""; sb.dispatchEvent(new op.w.Event("input")); await settle();
+
 // Ideas already on a card or rejected leave the list.
 await db.exec(`update social_ideas set status='used' where title like 'Is it too small%'`);
 await op.w.loadLiveData(); await settle();
-chk("ideas on a card drop off", !rows().some(r => r.includes("Naperville")), rows());
+chk("ideas on a card drop off", !rows().some(r => r.includes("too small")), rows());
 
 // Edit, delete.
 btnIn("Snow rules", "Edit").click(); await settle();

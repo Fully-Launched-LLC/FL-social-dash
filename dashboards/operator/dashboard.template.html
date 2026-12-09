@@ -199,10 +199,11 @@ body.navy-work .main .board-col.drop { background:rgba(255,255,255,.10); }
 
   <section class="view" id="view-ideabank">
     <div class="page-head">
-      <div><h1>Content Ideas</h1><p>Drop an idea here or text it to your Telegram bot. Star the ones you love and want posted soon; the team uses starred ideas first in the next batch.</p></div>
+      <div><h1>Content Ideas</h1><p>New ideas land in the Inbox. Approve the ones you want made and they move to Ready to go. Star the ones you want posted soon.</p></div>
       <div class="page-actions"><button class="accent" onclick="openIdeaForm(null)">+ Add idea</button></div>
     </div>
     <div class="client-tabs" id="ideaClients"></div>
+    <input type="search" id="ideaSearch" class="idea-search" placeholder="Search ideas" aria-label="Search ideas">
     <div id="ideaDb"></div>
   </section>
 
@@ -1923,7 +1924,12 @@ async function renderIdeaDb() {
   document.querySelectorAll("#ideaClients .chip").forEach(el => el.onclick = () => { globalClientFilter = el.dataset.c; renderAll(); });
   const db = document.getElementById("ideaDb");
   if (!HAS_026) { db.innerHTML = `<div class="card"><div class="meta">Run migration 026 to turn on the idea database.</div></div>`; return; }
+  // Tait, 2026-12-09 (from Sandcastles' Ideas page): two columns. Inbox =
+  // every open idea; Approve moves it to Ready to go (status 'approved'),
+  // Back to inbox returns it ('new'). A search box narrows both.
+  const q = (document.getElementById("ideaSearch").value || "").trim().toLowerCase();
   const shown = IDEAS.filter(i => inClientFilter(i.client_id) && CLIENT_BY_ID[i.client_id] && ideaOpen(i))
+    .filter(i => !q || [i.title, i.body, i.format, ...(i.links || [])].join(" ").toLowerCase().includes(q))
     .sort((a, b) => (b.starred ? 1 : 0) - (a.starred ? 1 : 0) || b.created_at.localeCompare(a.created_at));
   const files = shown.flatMap(i => (i.attachments || []).map(a => a.path));
   const signed = {};
@@ -1931,18 +1937,46 @@ async function renderIdeaDb() {
     const { data } = await sbClient.storage.from("ideas").createSignedUrls(files, 3600);
     (data || []).forEach(x => { if (x && x.signedUrl) signed[x.path] = x.signedUrl; });
   }
-  db.innerHTML = `<div class="card">${shown.map(i => {
-    const text = i.body || i.title;
-    return `<div class="doc-row idea-row ${i.starred ? "starred" : ""}" data-idea="${i.id}">
-      <button class="idea-star" onclick="toggleIdeaStar('${i.id}')" aria-pressed="${!!i.starred}" title="${i.starred ? "Unstar" : "Star: use this one soon"}">${i.starred ? "★" : "☆"}</button>
-      <div class="idea-text">
-        <div>${escapeHtml(text).replace(/\n/g, "<br>")}</div>
-        <div class="meta">${[globalClientFilter === "all" && CLIENT_BY_ID[i.client_id].name, i.source !== "tait" && IDEA_SOURCE[i.source]].filter(Boolean).map(escapeHtml).join(" · ")}</div>
+  const ago = iso => { const d = Math.floor((Date.now() - new Date(iso)) / 86400000);
+    return d < 1 ? "Today" : d < 7 ? `${d}d ago` : d < 60 ? `${Math.floor(d / 7)}w ago` : `${Math.floor(d / 30)}mo ago`; };
+  const card = (i, ready) => {
+    const lines = (i.body || "").split("\n").filter(l => l.trim() && l.trim() !== i.title.trim());
+    const thumb = (i.attachments || []).find(a => a.kind === "image" && signed[a.path]);
+    const tag = i.format || (i.status === "in_plan" ? "In next month's plan" : "");
+    return `<div class="idea-card ${i.starred ? "starred" : ""}" data-idea="${i.id}">
+      ${thumb ? `<a class="idea-thumb" href="${escapeHtml(signed[thumb.path])}" target="_blank" rel="noopener"><img src="${escapeHtml(signed[thumb.path])}" alt=""></a>` : ""}
+      <div class="idea-main">
+        <div class="idea-top">${tag ? `<span class="idea-tag">${escapeHtml(tag)}</span>` : "<span></span>"}
+          <button class="idea-star" onclick="toggleIdeaStar('${i.id}')" aria-pressed="${!!i.starred}" title="${i.starred ? "Unstar" : "Star: use this one soon"}">${i.starred ? "★" : "☆"}</button></div>
+        <div class="idea-title" onclick="openIdeaForm('${i.id}')">${escapeHtml(i.title)}</div>
+        ${lines.length ? `<div class="idea-body">${escapeHtml(lines.join("\n")).replace(/\n/g, "<br>")}</div>` : ""}
         ${(i.links || []).map(l => `<div class="meta"><a href="${escapeHtml(l)}" target="_blank" rel="noopener">${escapeHtml(l)}</a></div>`).join("")}
-        ${(i.attachments || []).map(a => signed[a.path] ? (a.kind === "image" ? `<a href="${escapeHtml(signed[a.path])}" target="_blank" rel="noopener"><img src="${escapeHtml(signed[a.path])}" alt="" style="max-width:160px;border-radius:6px;margin-top:6px"></a>` : `<div class="meta"><a href="${escapeHtml(signed[a.path])}" target="_blank" rel="noopener">${escapeHtml(a.name || "file")}</a></div>`) : "").join("")}
-      </div>
-      ${smallBtn("Edit", `openIdeaForm('${i.id}')`)}</div>`;
-  }).join("") || `<div class="empty">No ideas yet. Add one, or text your Telegram bot.</div>`}</div>`;
+        ${(i.attachments || []).filter(a => a !== thumb && signed[a.path]).map(a => `<div class="meta"><a href="${escapeHtml(signed[a.path])}" target="_blank" rel="noopener">${escapeHtml(a.name || "file")}</a></div>`).join("")}
+        <div class="idea-foot">
+          <span class="meta">${[globalClientFilter === "all" && CLIENT_BY_ID[i.client_id].name, IDEA_SOURCE[i.source] || i.source, ago(i.created_at)].filter(Boolean).map(escapeHtml).join(" · ")}</span>
+          <span class="idea-actions">${smallBtn("Edit", `openIdeaForm('${i.id}')`)}${ready
+            ? smallBtn("← Back to inbox", `moveIdea('${i.id}', 'new')`)
+            : `<button class="primary" onclick="moveIdea('${i.id}', 'approved')">Approve →</button>`}</span>
+        </div>
+      </div></div>`;
+  };
+  const inbox = shown.filter(i => i.status !== "approved"), ready = shown.filter(i => i.status === "approved");
+  db.innerHTML = `<div class="idea-columns">
+    <div class="idea-col"><div class="idea-col-head"><h2>Inbox <span class="count">${inbox.length}</span></h2></div>
+      ${inbox.map(i => card(i, false)).join("") || `<div class="empty">${q ? "No ideas match." : "No new ideas. Add one, or text your Telegram bot."}</div>`}</div>
+    <div class="idea-col"><div class="idea-col-head"><h2>Ready to go <span class="count">${ready.length}</span></h2></div>
+      ${ready.map(i => card(i, true)).join("") || `<div class="empty">${q ? "No ideas match." : "Approve ideas from your Inbox to get started."}</div>`}</div>
+  </div>`;
+}
+document.getElementById("ideaSearch").addEventListener("input", () => renderIdeaDb());
+async function moveIdea(id, status) {
+  const i = IDEAS.find(x => x.id === id);
+  if (!i) return;
+  const was = i.status;
+  i.status = status;
+  renderIdeaDb();
+  const { error } = await sbClient.from("social_ideas").update({ status }).eq("id", id);
+  if (error) { i.status = was; renderIdeaDb(); alert("Couldn't move the idea: " + error.message); }
 }
 async function toggleIdeaStar(id) {
   const i = IDEAS.find(x => x.id === id);
