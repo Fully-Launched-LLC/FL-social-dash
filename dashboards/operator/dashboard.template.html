@@ -1985,16 +1985,22 @@ async function moveIdea(id, status) {
 // filmed. The content card should just be a question, and maybe show a
 // simple outline/format." So Approve makes a To film card at once: the title
 // is the question, the outline is the simple answer-the-question format.
+// Tait, 2026-12-11 (2): make it clear the video is him answering the
+// question, and add a hook. The hook starts as the question itself; a
+// sharper one can be written on the card (Edit).
 const QUESTION_OUTLINE = [
-  "1. Ask it: say the question straight to camera (it goes on screen too)",
-  "2. Answer it: the short answer in one sentence",
-  "3. Why: one reason, story or example from your own experience",
+  "1. Hook: say the hook above, straight to camera",
+  "2. Answer the question: the short, straight answer first",
+  "3. Why: one reason, story or example from your own work",
   "4. Do this: one simple step the viewer can take today",
   "5. Close: \"Follow for more answers like this\"",
 ].join("\n");
+const QUESTION_FILMING = "This video is you answering the question below. Talk straight to camera, vertical 9:16, about 30 to 60 seconds. "
+  + "Start with the hook, then answer it in your own words, like a friend just asked you. No script needed.";
 function questionCard(idea) {
   const angle = (idea.body || "").split("\n").map(l => l.replace(/^\s*→\s*/, "").trim()).find(l => l && l !== idea.title.trim());
-  return { outline: QUESTION_OUTLINE + (angle ? "\n\nAngle: " + angle : "") };
+  return { hook: idea.title, camera_questions: idea.title, filming_instructions: QUESTION_FILMING,
+    outline: QUESTION_OUTLINE + (angle ? "\n\nAngle: " + angle : "") };
 }
 async function approveIdea(id, btn) {
   const idea = IDEAS.find(x => x.id === id);

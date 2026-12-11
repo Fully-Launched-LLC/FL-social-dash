@@ -70,9 +70,9 @@ btnIn("Naperville", "← Back to inbox").click(); await settle(); await new Prom
 chk("back to inbox saves status new", (await db.query(`select status from social_ideas where title like 'Is it too small%'`)).rows[0].status === "new" && !col(1).length && col(0).includes("Is it too small to hire someone?"));
 // Approve → To film: a card titled with the question, the simple outline, the idea is used.
 btnIn("Naperville", "Approve → To film").click(); await settle(); await new Promise(r => setTimeout(r, 30)); await settle();
-const card = (await db.query(`select v.id, v.title, v.status, v.outline, v.idea_id, i.status istatus, i.video_id from social_videos v join social_ideas i on i.id = v.idea_id where i.title like 'Is it too small%'`)).rows[0];
+const card = (await db.query(`select v.id, v.title, v.status, v.outline, v.hook, v.camera_questions, v.filming_instructions, v.idea_id, i.status istatus, i.video_id from social_videos v join social_ideas i on i.id = v.idea_id where i.title like 'Is it too small%'`)).rows[0];
 chk("approve makes a To film card with the question as its title", card && card.status === "to_film" && card.title === "Is it too small to hire someone?", card);
-chk("the card has the simple outline + the angle", card && card.outline.startsWith("1. Ask it") && card.outline.includes("5. Close") && card.outline.includes("Angle: From r/Naperville"), card && card.outline);
+chk("the card has the simple outline + the angle", card && card.outline.startsWith("1. Hook") && card.hook === card.title && card.camera_questions === card.title && card.filming_instructions.startsWith("This video is you answering") && card.outline.includes("5. Close") && card.outline.includes("Angle: From r/Naperville"), card && card.outline);
 chk("the idea is used, linked to the card, and leaves the page", card && card.istatus === "used" && card.video_id === card.id && !rows().some(r => r.includes("too small")), rows());
 // Search narrows both columns.
 const sb = d.getElementById("ideaSearch"); sb.value = "snow"; sb.dispatchEvent(new op.w.Event("input")); await settle();
