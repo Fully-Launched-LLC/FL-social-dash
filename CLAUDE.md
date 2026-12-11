@@ -961,6 +961,22 @@ both columns. Each card shows its format as a tag, the title, any notes,
 where it came from and how long ago. No migration (`approved` already
 exists); `tests/ideas-db.test.mjs`.
 
+**Approve → To film** (Tait, 2026-12-11): approving an idea makes its To
+film card at once (title = the question) and the idea leaves the page.
+**Idea packs** (migration 044, `social_ideas.pack`): every idea shows
+1. the question to answer on camera, 2. three hooks ranked best first, each
+with the structure used to write it, 3. an outline (under "Outline and
+script"), 4. a script. Tait: hooks give value, they don't hack attention.
+Claude writes packs (private guide `team/question-video-guide.md`: the hook
+stack from the reel Tait sent, plus the Writer's hook rules), finds ideas
+without one with `bridge.py ideas list --client <slug> --needs-pack` and
+saves them with `bridge.py idea pack --file <json>` (checked: 3 hooks with
+structure, outline, script, no em dashes). Tait edits any part in the
+idea's Edit form. On approve the card gets hook = #1, `hook_options` = all
+three, the outline numbered, the script as `body`, the question as camera
+questions; the client's card lists the three hooks, best first, and the
+person filming picks one.
+
 **The local topic finder** (Tait, 2026-11-30: "I need a better way to find
 good topics that Grad Gig can talk about"; "do all of that"). Generic niche
 research ran dry for a local service business, so `bridge/topics.py` looks

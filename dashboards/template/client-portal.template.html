@@ -451,7 +451,7 @@ function clientCardBody(video) {
     ${cardFacts(video, fb)}
     ${clientFilmsIt && video.dueToFilm ? `<div class="meta" style="margin-bottom:6px">Film by <b>${escapeHtml(niceDate(video.dueToFilm))}</b></div>` : ""}
     ${weFilmIt && video.dueToFilm ? `<div class="meta" style="margin-bottom:6px">We film this with you by <b>${escapeHtml(niceDate(video.dueToFilm))}</b></div>` : ""}
-    ${isIdea ? fieldRow("Hook", video.hook) : ""}
+    ${isIdea ? hookPicker(video) : ""}
     ${isIdea ? exampleBlock(video) : ""}
     ${isIdea ? fieldRow("Script", video.body) : ""}
     ${isIdea ? fieldRow("Outline", video.outline) : ""}
@@ -471,6 +471,14 @@ function clientCardBody(video) {
     </div>`;
 }
 
+// Tait, 2026-12-11: question cards carry three hooks, best first; the
+// person filming picks one. One hook (or none) shows as before.
+function hookPicker(video) {
+  const hooks = (video.hookOptions || []).filter(Boolean);
+  if (hooks.length < 2) return fieldRow("Hook", video.hook);
+  return `<div style="margin:10px 0 4px"><b style="display:block;font-size:0.72rem;text-transform:uppercase;color:var(--sub);margin-bottom:3px">${hooks.length} hooks, best first: pick the one you like</b>
+    <ol class="hook-list" style="margin:0;padding-left:20px;font-size:0.92rem;line-height:1.5">${hooks.map(h => `<li style="margin-bottom:4px">${escapeHtml(h)}</li>`).join("")}</ol></div>`;
+}
 // The client's buttons for a video, wired into a rendered card or popup.
 // Actions that need a note open a small section right in the card instead
 // of a browser prompt.
