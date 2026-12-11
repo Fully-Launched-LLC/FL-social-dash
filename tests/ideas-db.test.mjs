@@ -3,7 +3,8 @@
 // filter by client (migration 034 for stars). Add (with a screenshot), star
 // and unstar, ideas on a card drop off, edit, delete. Operators only.
 // Tait, 2026-12-09: Inbox | Ready to go columns (Approve / Back to inbox)
-// and a search box.
+// and a search box. Tait, 2026-12-11: Approve makes a To film card (the
+// question + a simple outline) and the idea leaves the page.
 import { freshDb, makeHarness, checker, pickFile } from "./harness.mjs";
 
 const db = await freshDb();
@@ -33,7 +34,7 @@ chk("no status or source filters, no old board; one search box", !d.getElementBy
 chk("two columns: Inbox and Ready to go", [...d.querySelectorAll("#ideaDb .idea-col h2")].map(h => h.firstChild.textContent.trim()).join() === "Inbox,Ready to go");
 chk("only Add idea at the top", [...d.querySelectorAll("#view-ideabank .page-actions button")].map(b => b.textContent).join() === "+ Add idea");
 chk("every client's ideas, with the client named", rows().length === 2 && page().includes("Grad Gig") && page().includes("Fully Launched"), rows());
-chk("each inbox idea has Star, Edit and Approve", [...d.querySelectorAll("#ideaDb [data-idea]")].every(r => [...r.querySelectorAll("button")].map(b => b.textContent).join() === "☆,Edit,Approve →"));
+chk("each inbox idea has Star, Edit and Approve", [...d.querySelectorAll("#ideaDb [data-idea]")].every(r => [...r.querySelectorAll("button")].map(b => b.textContent).join() === "☆,Edit,Approve → To film"));
 d.querySelector(`#ideaClients .chip[data-c="${GG}"]`).click(); await settle();
 chk("client filter on the page narrows it", JSON.stringify(rows()) === JSON.stringify(["Is it too small to hire someone?"]) && d.querySelector(`#globalClientFilter .chip[data-c="${GG}"]`).classList.contains("active"), rows());
 
@@ -61,21 +62,22 @@ chk("sidebar shows the starred count", d.getElementById("navBankN").textContent 
 btnIn("Naperville", "★").click(); await settle(); await new Promise(r => setTimeout(r, 20)); await settle();
 chk("unstar saves", (await db.query(`select starred, starred_at from social_ideas where title like 'Is it too small%'`)).rows[0].starred === false && rows()[0].startsWith("Snow rules"));
 
-// Approve moves an idea to Ready to go; Back to inbox returns it.
-btnIn("Naperville", "Approve →").click(); await settle(); await new Promise(r => setTimeout(r, 20)); await settle();
-chk("approve saves status approved", (await db.query(`select status from social_ideas where title like 'Is it too small%'`)).rows[0].status === "approved");
-chk("approved idea sits in Ready to go", col(1).join() === "Is it too small to hire someone?" && !col(0).includes("Is it too small to hire someone?"), [col(0), col(1)]);
+// An idea approved before 12-11 sits in Ready to go with Send to film.
+await db.exec(`update social_ideas set status='approved' where title like 'Is it too small%'`);
+await op.w.loadLiveData(); await settle();
+chk("older approved idea sits in Ready to go", col(1).join() === "Is it too small to hire someone?" && !!btnIn("Naperville", "Send to film →"), [col(0), col(1)]);
 btnIn("Naperville", "← Back to inbox").click(); await settle(); await new Promise(r => setTimeout(r, 20)); await settle();
 chk("back to inbox saves status new", (await db.query(`select status from social_ideas where title like 'Is it too small%'`)).rows[0].status === "new" && !col(1).length && col(0).includes("Is it too small to hire someone?"));
+// Approve → To film: a card titled with the question, the simple outline, the idea is used.
+btnIn("Naperville", "Approve → To film").click(); await settle(); await new Promise(r => setTimeout(r, 30)); await settle();
+const card = (await db.query(`select v.id, v.title, v.status, v.outline, v.idea_id, i.status istatus, i.video_id from social_videos v join social_ideas i on i.id = v.idea_id where i.title like 'Is it too small%'`)).rows[0];
+chk("approve makes a To film card with the question as its title", card && card.status === "to_film" && card.title === "Is it too small to hire someone?", card);
+chk("the card has the simple outline + the angle", card && card.outline.startsWith("1. Ask it") && card.outline.includes("5. Close") && card.outline.includes("Angle: From r/Naperville"), card && card.outline);
+chk("the idea is used, linked to the card, and leaves the page", card && card.istatus === "used" && card.video_id === card.id && !rows().some(r => r.includes("too small")), rows());
 // Search narrows both columns.
 const sb = d.getElementById("ideaSearch"); sb.value = "snow"; sb.dispatchEvent(new op.w.Event("input")); await settle();
 chk("search narrows the list", rows().join() === "Snow rules for seniors.", rows());
 sb.value = ""; sb.dispatchEvent(new op.w.Event("input")); await settle();
-
-// Ideas already on a card or rejected leave the list.
-await db.exec(`update social_ideas set status='used' where title like 'Is it too small%'`);
-await op.w.loadLiveData(); await settle();
-chk("ideas on a card drop off", !rows().some(r => r.includes("too small")), rows());
 
 // Edit, delete.
 btnIn("Snow rules", "Edit").click(); await settle();

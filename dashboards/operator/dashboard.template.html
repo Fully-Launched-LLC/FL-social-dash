@@ -1955,17 +1955,20 @@ async function renderIdeaDb() {
         <div class="idea-foot">
           <span class="meta">${[globalClientFilter === "all" && CLIENT_BY_ID[i.client_id].name, IDEA_SOURCE[i.source] || i.source, ago(i.created_at)].filter(Boolean).map(escapeHtml).join(" · ")}</span>
           <span class="idea-actions">${smallBtn("Edit", `openIdeaForm('${i.id}')`)}${ready
-            ? smallBtn("← Back to inbox", `moveIdea('${i.id}', 'new')`)
-            : `<button class="primary" onclick="moveIdea('${i.id}', 'approved')">Approve →</button>`}</span>
+            ? smallBtn("← Back to inbox", `moveIdea('${i.id}', 'new')`) + `<button class="primary" onclick="approveIdea('${i.id}', this)">Send to film →</button>`
+            : `<button class="primary" onclick="approveIdea('${i.id}', this)" title="Makes a To film card: the question plus a simple outline">Approve → To film</button>`}</span>
         </div>
       </div></div>`;
   };
+  // Tait, 2026-12-11: approving an idea makes it a "To film" card right
+  // away (see approveIdea), so it leaves this page. Ready to go only holds
+  // ideas approved before that, each with a "Send to film" button.
   const inbox = shown.filter(i => i.status !== "approved"), ready = shown.filter(i => i.status === "approved");
   db.innerHTML = `<div class="idea-columns">
     <div class="idea-col"><div class="idea-col-head"><h2>Inbox <span class="count">${inbox.length}</span></h2></div>
       ${inbox.map(i => card(i, false)).join("") || `<div class="empty">${q ? "No ideas match." : "No new ideas. Add one, or text your Telegram bot."}</div>`}</div>
     <div class="idea-col"><div class="idea-col-head"><h2>Ready to go <span class="count">${ready.length}</span></h2></div>
-      ${ready.map(i => card(i, true)).join("") || `<div class="empty">${q ? "No ideas match." : "Approve ideas from your Inbox to get started."}</div>`}</div>
+      ${ready.map(i => card(i, true)).join("") || `<div class="empty">${q ? "No ideas match." : "Approved ideas go straight to To film."}</div>`}</div>
   </div>`;
 }
 document.getElementById("ideaSearch").addEventListener("input", () => renderIdeaDb());
@@ -1977,6 +1980,29 @@ async function moveIdea(id, status) {
   renderIdeaDb();
   const { error } = await sbClient.from("social_ideas").update({ status }).eq("id", id);
   if (error) { i.status = was; renderIdeaDb(); alert("Couldn't move the idea: " + error.message); }
+}
+// Tait, 2026-12-11: "once I approve ideas they should go to ready to be
+// filmed. The content card should just be a question, and maybe show a
+// simple outline/format." So Approve makes a To film card at once: the title
+// is the question, the outline is the simple answer-the-question format.
+const QUESTION_OUTLINE = [
+  "1. Ask it: say the question straight to camera (it goes on screen too)",
+  "2. Answer it: the short answer in one sentence",
+  "3. Why: one reason, story or example from your own experience",
+  "4. Do this: one simple step the viewer can take today",
+  "5. Close: \"Follow for more answers like this\"",
+].join("\n");
+function questionCard(idea) {
+  const angle = (idea.body || "").split("\n").map(l => l.replace(/^\s*→\s*/, "").trim()).find(l => l && l !== idea.title.trim());
+  return { outline: QUESTION_OUTLINE + (angle ? "\n\nAngle: " + angle : "") };
+}
+async function approveIdea(id, btn) {
+  const idea = IDEAS.find(x => x.id === id);
+  if (!idea) return;
+  if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
+  const r = await makeCard(idea, Object.assign({ status: "to_film" }, questionCard(idea)));
+  if (r.error) { alert(r.error); if (btn) { btn.disabled = false; btn.textContent = "Approve → To film"; } return; }
+  await loadLiveData();
 }
 async function toggleIdeaStar(id) {
   const i = IDEAS.find(x => x.id === id);
@@ -2425,13 +2451,14 @@ async function approvePlan(planId) {
 }
 // An idea → a video card in Scripting, with Tait's timing from its post
 // date P: script approved by P-13, filmed by P-10, edit done by P-7.
-async function makeCard(idea) {
+async function makeCard(idea, extra) {
   if (idea.video_id) return {};
   const post = idea.planned_post_date || idea.requested_post_date || null;
   const brief = { format: idea.format || undefined, why: idea.why || undefined, scriptDue: post ? addDaysISO(post, -13) : undefined, ideaSource: idea.source };
   const row = { client_id: idea.client_id, title: idea.title, concept: idea.body || idea.title, status: "scripting", idea_id: idea.id,
     post_date: post, due_to_film: post ? addDaysISO(post, -10) : null, due_to_edit: post ? addDaysISO(post, -7) : null,
     editor_brief: JSON.parse(JSON.stringify(brief)) };
+  Object.assign(row, extra || {});
   const { data, error } = await sbClient.from("social_videos").insert(row).select("id");
   if (error) return { error: "Couldn't make the card: " + error.message };
   await sbClient.from("social_ideas").update({ status: "used", video_id: data[0].id }).eq("id", idea.id);
