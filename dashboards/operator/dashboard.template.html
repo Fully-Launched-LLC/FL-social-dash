@@ -1950,6 +1950,7 @@ async function renderIdeaDb() {
           <button class="idea-star" onclick="toggleIdeaStar('${i.id}')" aria-pressed="${!!i.starred}" title="${i.starred ? "Unstar" : "Star: use this one soon"}">${i.starred ? "★" : "☆"}</button></div>
         <div class="idea-title" onclick="openIdeaForm('${i.id}')">${escapeHtml(i.title)}</div>
         ${lines.length ? `<div class="idea-body">${escapeHtml(lines.join("\n")).replace(/\n/g, "<br>")}</div>` : ""}
+        ${packHtml(i)}
         ${(i.links || []).map(l => `<div class="meta"><a href="${escapeHtml(l)}" target="_blank" rel="noopener">${escapeHtml(l)}</a></div>`).join("")}
         ${(i.attachments || []).filter(a => a !== thumb && signed[a.path]).map(a => `<div class="meta"><a href="${escapeHtml(signed[a.path])}" target="_blank" rel="noopener">${escapeHtml(a.name || "file")}</a></div>`).join("")}
         <div class="idea-foot">
@@ -1996,8 +1997,33 @@ const QUESTION_OUTLINE = [
   "5. Close: \"Follow for more answers like this\"",
 ].join("\n");
 const QUESTION_FILMING = "This video is you answering the question below. Talk straight to camera, vertical 9:16, about 30 to 60 seconds. "
-  + "Start with the hook, then answer it in your own words, like a friend just asked you. No script needed.";
+  + "Pick the hook you like best and start with it, then answer the question in your own words, like a friend just asked you. Use the script if it helps, or just the outline.";
+// Tait, 2026-12-11 (3): every idea shows 1. the question, 2. three hooks,
+// ranked, each with the structure used to write it, 3. an outline, 4. a
+// script (social_ideas.pack, migration 044; Claude writes it with
+// `bridge.py idea pack`, rules in team/question-video-guide.md). Hooks give
+// value, not attention hacks. The person filming picks the hook.
+const packOf = i => (i.pack && Array.isArray(i.pack.hooks) && i.pack.hooks.length) ? i.pack : null;
+function packHtml(i) {
+  const p = packOf(i);
+  if (!p) return HAS_PACK ? `<div class="meta pack-missing">Hooks, outline and script not written yet. Ask Claude to "write the idea packs".</div>` : "";
+  const outline = (p.outline || []).filter(Boolean);
+  return `<div class="idea-pack">
+    <div class="pack-label">1. The question to answer</div><div class="pack-q">${escapeHtml(p.question || i.title)}</div>
+    <div class="pack-label">2. Hooks, best first</div>
+    <ol class="pack-hooks">${p.hooks.map(h => `<li><div>${escapeHtml(h.text)}</div>${h.structure ? `<div class="pack-structure">Structure: ${escapeHtml(h.structure)}</div>` : ""}</li>`).join("")}</ol>
+    <details class="pack-more"><summary>3. Outline and 4. Script</summary>
+      ${outline.length ? `<div class="pack-label">Outline</div><ol class="pack-outline">${outline.map(o => `<li>${escapeHtml(o)}</li>`).join("")}</ol>` : ""}
+      ${p.script ? `<div class="pack-label">Script</div><div class="pack-script">${escapeHtml(p.script).replace(/\n/g, "<br>")}</div>` : ""}
+    </details></div>`;
+}
 function questionCard(idea) {
+  const p = packOf(idea);
+  if (p) {
+    const q = p.question || idea.title;
+    return { hook: p.hooks[0].text, hook_options: p.hooks.map(h => h.text), camera_questions: q, filming_instructions: QUESTION_FILMING,
+      outline: (p.outline || []).filter(Boolean).map((o, n) => `${n + 1}. ${o}`).join("\n"), body: p.script || null };
+  }
   const angle = (idea.body || "").split("\n").map(l => l.replace(/^\s*→\s*/, "").trim()).find(l => l && l !== idea.title.trim());
   return { hook: idea.title, camera_questions: idea.title, filming_instructions: QUESTION_FILMING,
     outline: QUESTION_OUTLINE + (angle ? "\n\nAngle: " + angle : "") };
@@ -2032,6 +2058,7 @@ function openIdeaForm(id) {
       <div>${lbl("Post it on (special request)")}<input type="date" id="ifDate" value="${escapeHtml(i && i.requested_post_date ? i.requested_post_date : "")}" style="width:100%;margin-bottom:10px"></div>
     </div>
     ${lbl("Format (optional)")}<input type="text" id="ifFormat" value="${escapeHtml(i && i.format || "")}" style="width:100%;margin-bottom:10px">
+    ${i && HAS_PACK ? packFormHtml(i) : ""}
     ${i ? "" : `${lbl("Screenshots or voice notes (optional)")}<input type="file" id="ifFiles" accept="image/*,audio/*,video/*" multiple style="margin-bottom:10px">`}
     <div class="modal-actions">${i ? smallBtn("Delete", `deleteIdea('${i.id}')`, "reject") : ""}<button onclick="closeVideoModal()">Cancel</button><button class="primary" id="ifSave">${i ? "Save" : "Add idea"}</button></div>
     <div class="auth-error" id="ifErr"></div>`);
@@ -2041,9 +2068,12 @@ function openIdeaForm(id) {
     const client = i ? i.client_id : box.querySelector("#ifClient").value;
     if (!client) { err.textContent = "Pick a client."; return; }
     if (!body && !links.length) { err.textContent = "Write the idea, or paste a link."; return; }
-    const first = (body.split(/(?<=[.!?])\s|\n/)[0] || links[0] || "").slice(0, 90);
+    // Editing keeps the title (the question) unless the idea text changed;
+    // before, Save retitled an idea to the first line of its note.
+    const first = i && body === (i.body || i.title).trim() ? i.title : (body.split(/(?<=[.!?])\s|\n/)[0] || links[0] || "").slice(0, 90);
     const row = { title: first, body: body || null, links, source: box.querySelector("#ifSource").value,
       requested_post_date: box.querySelector("#ifDate").value || null, format: box.querySelector("#ifFormat").value.trim() || null };
+    if (i && HAS_PACK) { const pack = packFromForm(box, i); if (pack !== undefined) row.pack = pack; }
     const attachments = [];
     const picked = box.querySelector("#ifFiles");
     for (const f of picked ? Array.from(picked.files || []) : []) {
@@ -2057,6 +2087,26 @@ function openIdeaForm(id) {
     if (error) { err.textContent = error.message; return; }
     closeVideoModal(); await loadLiveData();
   };
+}
+function packFormHtml(i) {
+  const p = i.pack || {}, h = p.hooks || [];
+  return `<div class="pack-form">
+    ${lbl("1. The question to answer")}<input type="text" id="pkQ" value="${escapeHtml(p.question || i.title)}" style="width:100%;margin-bottom:10px">
+    ${[0, 1, 2].map(n => `${lbl(`2. Hook ${n + 1}${n ? "" : " (best)"}`)}<textarea id="pkH${n}" rows="2" style="width:100%">${escapeHtml(h[n] ? h[n].text : "")}</textarea>
+      <input type="text" id="pkS${n}" placeholder="Structure used" value="${escapeHtml(h[n] && h[n].structure || "")}" style="width:100%;margin-bottom:10px;font-size:12px">`).join("")}
+    ${lbl("3. Outline (one step per line)")}<textarea id="pkO" rows="5" style="width:100%;margin-bottom:10px">${escapeHtml((p.outline || []).join("\n"))}</textarea>
+    ${lbl("4. Script")}<textarea id="pkScript" rows="8" style="width:100%;margin-bottom:10px">${escapeHtml(p.script || "")}</textarea></div>`;
+}
+// undefined = leave the pack alone (nothing written and nothing typed).
+function packFromForm(box, i) {
+  const v = id => (box.querySelector("#" + id) || {}).value || "";
+  const old = i.pack || {}, oldHooks = old.hooks || [];
+  const hooks = [0, 1, 2].map(n => ({ text: v("pkH" + n).trim(), structure: v("pkS" + n).trim(), why: (oldHooks[n] || {}).why })).filter(h => h.text)
+    .map(h => (h.why ? h : { text: h.text, structure: h.structure }));
+  const outline = v("pkO").split("\n").map(l => l.replace(/^\s*\d+[.)]\s*/, "").trim()).filter(Boolean);
+  const script = v("pkScript").trim();
+  if (!i.pack && !hooks.length && !outline.length && !script) return undefined;
+  return Object.assign({}, old, { question: v("pkQ").trim() || i.title, hooks, outline, script });
 }
 async function deleteIdea(id) {
   if (!confirm("Delete this idea for good?")) return;
@@ -2332,7 +2382,7 @@ async function toggleClientAsset(assetId, clientId) {
 // Migration 026 adds ideas, monthly plans, the 5 client documents and the
 // footage library. Before it's run these just come back empty, and My desk
 // says so; videos work as before.
-let PLANS = [], IDEAS = [], DOCS = [], FOOTAGE = [], HAS_026 = true;
+let PLANS = [], IDEAS = [], DOCS = [], FOOTAGE = [], HAS_026 = true, HAS_PACK = false;
 async function loadDeskData() {
   const [plansRes, ideasRes, docsRes, footRes] = await Promise.all([
     sbClient.from("social_monthly_plans").select("*").order("month"),
@@ -2342,6 +2392,7 @@ async function loadDeskData() {
   ]);
   HAS_026 = !plansRes.error && !ideasRes.error && !footRes.error;
   PLANS = plansRes.data || []; IDEAS = ideasRes.data || []; FOOTAGE = footRes.data || [];
+  HAS_PACK = IDEAS.length > 0 && "pack" in IDEAS[0]; // migration 044
   DOCS = docsRes.error ? [] : (docsRes.data || []);
 }
 const DOC_KINDS = [

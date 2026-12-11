@@ -68,11 +68,28 @@ await op.w.loadLiveData(); await settle();
 chk("older approved idea sits in Ready to go", col(1).join() === "Is it too small to hire someone?" && !!btnIn("Naperville", "Send to film →"), [col(0), col(1)]);
 btnIn("Naperville", "← Back to inbox").click(); await settle(); await new Promise(r => setTimeout(r, 20)); await settle();
 chk("back to inbox saves status new", (await db.query(`select status from social_ideas where title like 'Is it too small%'`)).rows[0].status === "new" && !col(1).length && col(0).includes("Is it too small to hire someone?"));
-// Approve → To film: a card titled with the question, the simple outline, the idea is used.
+// Tait, 2026-12-11 (3): an idea with a pack shows the question, 3 ranked
+// hooks with their structure, the outline and the script; Edit changes a hook.
+const PACK = { question: "Is it too small to hire someone?", outline: ["Hook", "The straight answer", "One example"], script: "Line one.\nLine two.",
+  hooks: [{ text: "Hook A", structure: "Direct answer first", why: "clear" }, { text: "Hook B", structure: "Who + question" }, { text: "Hook C", structure: "Myth then truth" }] };
+await db.query(`update social_ideas set pack = $1 where title like 'Is it too small%'`, [JSON.stringify(PACK)]);
+await op.w.loadLiveData(); await settle();
+const nap = () => [...d.querySelectorAll("#ideaDb [data-idea]")].find(r => r.textContent.includes("Naperville"));
+chk("pack shows question, ranked hooks with structure, outline and script", nap().querySelector(".pack-q").textContent === PACK.question
+  && [...nap().querySelectorAll(".pack-hooks li")].map(l => l.firstChild.textContent).join() === "Hook A,Hook B,Hook C"
+  && nap().querySelector(".pack-structure").textContent === "Structure: Direct answer first"
+  && nap().querySelectorAll(".pack-outline li").length === 3 && nap().querySelector(".pack-script").innerHTML.includes("<br>"));
+chk("an idea with no pack says it's not written yet", [...d.querySelectorAll("#ideaDb [data-idea]")].find(r => r.textContent.includes("Snow rules")).querySelector(".pack-missing"));
+btnIn("Naperville", "Edit").click(); await settle();
+d.getElementById("pkH1").value = "Hook B, sharper"; d.getElementById("ifSave").click(); await settle(); await new Promise(r => setTimeout(r, 30)); await settle();
+const saved = (await db.query(`select pack from social_ideas where title like 'Is it too small%'`)).rows[0].pack;
+chk("Edit saves the changed hook and keeps the rest", saved.hooks[1].text === "Hook B, sharper" && saved.hooks[0].why === "clear" && saved.script === PACK.script && saved.outline.length === 3, saved);
+// Approve → To film: a card titled with the question, the pack's hooks, outline and script; the idea is used.
 btnIn("Naperville", "Approve → To film").click(); await settle(); await new Promise(r => setTimeout(r, 30)); await settle();
-const card = (await db.query(`select v.id, v.title, v.status, v.outline, v.hook, v.camera_questions, v.filming_instructions, v.idea_id, i.status istatus, i.video_id from social_videos v join social_ideas i on i.id = v.idea_id where i.title like 'Is it too small%'`)).rows[0];
+const card = (await db.query(`select v.id, v.title, v.status, v.outline, v.hook, v.hook_options, v.body, v.camera_questions, v.filming_instructions, v.idea_id, i.status istatus, i.video_id from social_videos v join social_ideas i on i.id = v.idea_id where i.title like 'Is it too small%'`)).rows[0];
 chk("approve makes a To film card with the question as its title", card && card.status === "to_film" && card.title === "Is it too small to hire someone?", card);
-chk("the card has the simple outline + the angle", card && card.outline.startsWith("1. Hook") && card.hook === card.title && card.camera_questions === card.title && card.filming_instructions.startsWith("This video is you answering") && card.outline.includes("5. Close") && card.outline.includes("Angle: From r/Naperville"), card && card.outline);
+chk("the card has the 3 hooks (best first), numbered outline, script, question and filming note", card && card.hook === "Hook A" && JSON.stringify(card.hook_options) === JSON.stringify(["Hook A", "Hook B, sharper", "Hook C"])
+  && card.outline === "1. Hook\n2. The straight answer\n3. One example" && card.body === PACK.script && card.camera_questions === PACK.question && card.filming_instructions.startsWith("This video is you answering"), card);
 chk("the idea is used, linked to the card, and leaves the page", card && card.istatus === "used" && card.video_id === card.id && !rows().some(r => r.includes("too small")), rows());
 // Search narrows both columns.
 const sb = d.getElementById("ideaSearch"); sb.value = "snow"; sb.dispatchEvent(new op.w.Event("input")); await settle();

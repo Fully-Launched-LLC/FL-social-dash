@@ -1,0 +1,13 @@
+-- 044: an idea's "pack" (Tait, 2026-12-11). Every idea shows, before it is
+-- approved: 1. the question the person answers on camera, 2. three ranked
+-- hooks (each with the structure used to write it), 3. an outline, 4. a
+-- script. Claude writes the pack (team/question-video-guide.md) with
+-- `bridge.py idea pack`; Tait edits it on the Ideas page and approves, and
+-- the pack becomes the To film card.
+--   pack = { "question": "...",
+--            "hooks": [{ "text": "...", "structure": "...", "why": "..." }, x3, best first],
+--            "outline": ["...", ...],
+--            "script": "...",
+--            "written_at": "2026-12-11T..." }
+-- Safe to re-run.
+alter table social_ideas add column if not exists pack jsonb;

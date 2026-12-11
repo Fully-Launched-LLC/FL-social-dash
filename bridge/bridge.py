@@ -287,6 +287,21 @@ def match_client(text, clients):
     return best[0], rest.strip()
 
 
+def check_pack(p):
+    """An idea pack (migration 044, team/question-video-guide.md): the
+    question, exactly three ranked hooks with their structure, an outline and
+    a script. Raises ValueError if anything is missing."""
+    hooks = p.get("hooks") or []
+    if not (p.get("question") or "").strip(): raise ValueError("a pack needs its question")
+    if len(hooks) != 3 or not all((h.get("text") or "").strip() and (h.get("structure") or "").strip() for h in hooks):
+        raise ValueError(f"{p.get('question')}: a pack needs 3 hooks, each with text and structure")
+    if not [o for o in (p.get("outline") or []) if str(o).strip()]: raise ValueError(f"{p['question']}: a pack needs an outline")
+    if not (p.get("script") or "").strip(): raise ValueError(f"{p['question']}: a pack needs a script")
+    if "\u2014" in json.dumps(p, ensure_ascii=False): raise ValueError(f"{p['question']}: no em dashes")
+    return {"question": p["question"].strip(), "hooks": [{k: h[k] for k in ("text", "structure", "why") if h.get(k)} for h in hooks],
+            "outline": [str(o).strip() for o in p["outline"] if str(o).strip()], "script": p["script"].strip()}
+
+
 def idea_title(text):
     first = re.split(r"(?<=[.!?])\s|\n", text.strip(), maxsplit=1)[0]
     return (first[:90] + "…") if len(first) > 90 else first
@@ -1935,8 +1950,9 @@ def main(argv=None):
     s.add_argument("--name", help="add --url: the clip's name in Assets (default: the video's title)")
     s.add_argument("--poster", help="add (motion): a picture of the graphic to show in Assets (default: a frame from the clip)")
     s.add_argument("--folder"); s.add_argument("--favourites", action="store_true")
-    ia = sub.add_parser("idea"); ia.add_argument("action", choices=["add"]); ia.add_argument("--client", required=True)
-    ia.add_argument("--title", required=True); ia.add_argument("--body"); ia.add_argument("--source", default="research", choices=["tait", "phone", "research", "sandcastles", "client"])
+    ia = sub.add_parser("idea", help="add an idea, or save idea packs (question, 3 ranked hooks, outline, script) from a JSON file")
+    ia.add_argument("action", choices=["add", "pack"]); ia.add_argument("--client"); ia.add_argument("--file", help="pack: [{\"id\": ..., \"pack\": {...}}, ...]")
+    ia.add_argument("--title"); ia.add_argument("--body"); ia.add_argument("--source", default="research", choices=["tait", "phone", "research", "sandcastles", "client"])
     ia.add_argument("--source-detail"); ia.add_argument("--format"); ia.add_argument("--why"); ia.add_argument("--link", action="append", default=[])
     ia.add_argument("--requested-post-date"); ia.add_argument("--by", default=None)
     iv = sub.add_parser("invite", help="invite a client's contact to their portal, or resend it (Tait asks in chat or Telegram)")
@@ -1946,6 +1962,7 @@ def main(argv=None):
     iv.add_argument("--films", choices=["self-serve", "concierge"], default="self-serve", help="new client: self-serve = client films, concierge = we film")
     iv.add_argument("--add", action="store_true", help="add --email as another person on their team (keeps the contact); again to resend theirs")
     il = sub.add_parser("ideas"); il.add_argument("action", choices=["list"]); il.add_argument("--client", required=True); il.add_argument("--status"); il.add_argument("--starred", action="store_true", help="only Tait's starred ideas")
+    il.add_argument("--needs-pack", action="store_true", help="only open ideas with no pack yet (migration 044)")
     pp = sub.add_parser("plan"); pp.add_argument("action", choices=["put"]); pp.add_argument("--client", required=True)
     pp.add_argument("--month", required=True, help="YYYY-MM"); pp.add_argument("--file", required=True); pp.add_argument("--brief")
     yt = sub.add_parser("youtube"); yt.add_argument("action", choices=["outliers"]); yt.add_argument("--query", required=True)
@@ -2055,7 +2072,16 @@ def main(argv=None):
             print(f"{'Sign-in' if out.get('returning') else 'Welcome'} email sent to {out['email']} for {c['name']}.")
         else:
             print(f"Not emailed ({out.get('reason')}). Send them this link yourself: {out.get('link')}")
+    elif a.cmd == "idea" and a.action == "pack":
+        if not a.file: sys.exit("idea pack needs --file")
+        n = 0
+        for item in json.loads(pathlib.Path(a.file).read_text()):
+            pack = check_pack(item["pack"])
+            pack["written_at"] = now()
+            sb.update("social_ideas", {"id": item["id"]}, {"pack": pack}); n += 1
+        print(f"Saved {n} idea pack(s).")
     elif a.cmd == "idea":
+        if not (a.client and a.title): sys.exit("idea add needs --client and --title")
         c = client_by_slug(sb, a.client)
         row = {"client_id": c["id"], "title": a.title, "body": a.body, "source": a.source, "source_detail": a.source_detail,
                "format": a.format, "why": a.why, "links": a.link, "created_by": a.by or ("tait" if a.source == "tait" else "Content Researcher")}
@@ -2068,6 +2094,7 @@ def main(argv=None):
         q = f"select=*&client_id=eq.{c['id']}&order=created_at"  # * so starred shows once 034 is run
         if a.status: q += f"&status=eq.{a.status}"
         if a.starred: q += "&starred=is.true"
+        if a.needs_pack: q += "&pack=is.null&video_id=is.null&status=not.in.(used,rejected)"
         rows = sb.select("social_ideas", q)
         for r in rows:
             print(json.dumps(r, default=str))
