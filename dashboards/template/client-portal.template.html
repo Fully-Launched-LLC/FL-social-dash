@@ -451,13 +451,14 @@ function clientCardBody(video) {
     ${cardFacts(video, fb)}
     ${clientFilmsIt && video.dueToFilm ? `<div class="meta" style="margin-bottom:6px">Film by <b>${escapeHtml(niceDate(video.dueToFilm))}</b></div>` : ""}
     ${weFilmIt && video.dueToFilm ? `<div class="meta" style="margin-bottom:6px">We film this with you by <b>${escapeHtml(niceDate(video.dueToFilm))}</b></div>` : ""}
-    ${isIdea ? hookPicker(video) : ""}
-    ${isIdea ? exampleBlock(video) : ""}
-    ${isIdea ? fieldRow("Script", video.body) : ""}
-    ${isIdea ? fieldRow("Outline", video.outline) : ""}
-    ${isIdea ? fieldRow(clientFilmsIt ? "Questions to answer on camera" : "Questions to ask on camera", video.cameraQuestions) : ""}
+    ${/* Tait, 2026-12-11: how to film it, the question, the hooks, the outline, then the script (only if needed). */""}
     ${clientFilmsIt ? fieldRow("How to film it", video.filmingDirection) : ""}
     ${weFilmIt ? fieldRow("How we'll make it", video.filmingDirection) : ""}
+    ${isIdea ? fieldRow(`${/\n/.test((video.cameraQuestions || "").trim()) ? "Questions" : "Question"} to ${clientFilmsIt ? "answer" : "ask"} on camera`, video.cameraQuestions) : ""}
+    ${isIdea ? hookPicker(video) : ""}
+    ${isIdea ? exampleBlock(video) : ""}
+    ${isIdea ? fieldRow("Outline", video.outline) : ""}
+    ${isIdea ? fieldRow(`Script <span class="script-note" style="text-transform:none;font-weight:400">(only if needed: just talking naturally will look a lot better)</span>`, video.body) : ""}
     ${isIdea ? `<div class="clip-list" style="margin-top:10px">${clips.length ? `<div class="meta"><b>Footage on this card (${clips.length})</b></div>${clips.map(c => `<div class="meta">✓ ${escapeHtml(c.name)}</div>`).join("")}` : `<div class="meta">${weFilmIt ? "The videographer uploads the clips here." : "When it's filmed, upload the clips here."}</div>`}<div class="meta upload-msg"></div></div>` : ""}
     ${final ? fieldRow("On-screen caption", video.onScreenCaption) + fieldRow("Caption", video.caption) : ""}
     <div class="actions" style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
