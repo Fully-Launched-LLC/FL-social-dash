@@ -540,6 +540,9 @@ const VIDEO_ACTIONS = {
   request_concept_changes: { role: "client", from: ["concept_pending"], to: "scripting", label: "Request changes", needsNote: true, notePrompt: "What would you change? A small part, or the whole idea?" },
   approve_final:           { role: "client", from: ["client_review"], to: "ready_to_post", label: "Approve for posting" },
   request_revisions:       { role: "client", from: ["client_review"], to: "with_editor",   label: "Request changes to the video", needsNote: true, notePrompt: "What should change in the video?", destructive: true },
+  // Tait, 2026-12-11: a personal brand can throw away an idea they won't
+  // film ("Delete idea"). The client portal shows it on To film cards only.
+  reject:                  { role: "client", from: ["concept_pending", "to_film"], to: "rejected", label: "Delete idea", destructive: true },
   mark_delivered:          { role: "editor", rpc: "social_editor_mark_delivered", from: ["with_editor"], to: "in_review", label: "Finished — send to Tait" },
 };
 

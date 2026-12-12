@@ -330,7 +330,9 @@ async function dumpVideos(files) {
 // tell Tait than click. Those run as the operator's direct update (see
 // runAsOperator), so the audit log never shows them as the client's action.
 // A videographer's card only takes footage once it's approved (030).
-function actionsFor(v) { return videoActionsFor(v, "client", CLIENT.client_system).filter(k => !(k === "submit_footage" && v.status === "concept_pending" && filmedBy(v) === "us")); }
+function actionsFor(v) { return videoActionsFor(v, "client", CLIENT.client_system).filter(k => !(k === "submit_footage" && v.status === "concept_pending" && filmedBy(v) === "us"))
+  // "Delete idea" (Tait, 2026-12-11): personal brands, on a To film card they film themselves.
+  .filter(k => k !== "reject" || (CLIENT.personal_brand && v.status === "to_film" && filmedBy(v) === "client")); }
 
 // The operator's version of a client action: same move as the transition
 // table in 006, written directly (operators have full access). The status
@@ -368,6 +370,7 @@ function thanksFor(actionKey, video) {
     request_concept_changes: ["Thanks, we've got your changes!",
       "We'll rework this card and send it back to you."],
     approve_final: ["Approved for posting!", `Nothing else to do.${posts}`],
+    reject: ["Idea deleted", "It's off your To film list. You won't need to film it."],
     request_revisions: ["Got it — changes are on the way.",
       "We'll make those changes and send the video back here for you to approve. You can still watch it any time from its card (<b>Watch the video</b>)."],
   }[actionKey];
@@ -501,6 +504,9 @@ function wireActions(root, video) {
     b.className = a.destructive ? "reject" : a.needsNote ? "" : "primary";
     b.onclick = () => {
       if (a.needsNote) return openNoteBox(root, noteBox, video, key);
+      if (key === "reject") return confirmStep("Delete this idea?",
+        `<b>${escapeHtml(video.title || "This idea")}</b> comes off your To film list and you won't need to film it.`,
+        "Yes, delete it", () => doAction(key, video.id, b, "Deleted by the client: they won't film this idea."));
       if (key === "submit_footage") return confirmStep("Is your footage uploaded?",
         `Make sure every clip for <b>${escapeHtml(video.title || "this video")}</b> is uploaded on this card (${(CLIPS[video.id] || []).length} so far) before you send it to our editor.`,
         "Yes — send it to the editor", () => doAction(key, video.id, b));
