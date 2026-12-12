@@ -28,7 +28,7 @@ const titles = p => [...p.d.querySelectorAll("#listToFilm .card [data-open]")].m
 
 const p = await openPage("clients/portal.html", U1, "https://fl.test/clients/test-luke");
 await openCard(p, "Can AI handle HVAC scheduling?");
-chk("personal brand's To film card has Delete idea", !!btn(p, "Delete idea"));
+chk("personal brand's To film card has a red Delete idea", !!btn(p, "Delete idea") && btn(p, "Delete idea").classList.contains("danger"));
 btn(p, "Delete idea").click(); await settle();
 chk("it asks first", !!p.d.getElementById("cfYes") && p.d.body.textContent.includes("Delete this idea?"));
 p.d.getElementById("cfYes").click(); await settle(); await new Promise(r => setTimeout(r, 30)); await settle();
