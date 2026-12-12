@@ -1948,14 +1948,14 @@ async function renderIdeaDb() {
       <div class="idea-main">
         <div class="idea-top">${tag ? `<span class="idea-tag">${escapeHtml(tag)}</span>` : "<span></span>"}
           <button class="idea-star" onclick="toggleIdeaStar('${i.id}')" aria-pressed="${!!i.starred}" title="${i.starred ? "Unstar" : "Star: use this one soon"}">${i.starred ? "★" : "☆"}</button></div>
-        <div class="idea-title" onclick="openIdeaForm('${i.id}')">${escapeHtml(i.title)}</div>
+        <div class="idea-title" ${packOf(i) ? "" : `onclick="openIdeaForm('${i.id}')"`}>${escapeHtml(i.title)}</div>
         ${lines.length ? `<div class="idea-body">${escapeHtml(lines.join("\n")).replace(/\n/g, "<br>")}</div>` : ""}
         ${packHtml(i)}
         ${(i.links || []).map(l => `<div class="meta"><a href="${escapeHtml(l)}" target="_blank" rel="noopener">${escapeHtml(l)}</a></div>`).join("")}
         ${(i.attachments || []).filter(a => a !== thumb && signed[a.path]).map(a => `<div class="meta"><a href="${escapeHtml(signed[a.path])}" target="_blank" rel="noopener">${escapeHtml(a.name || "file")}</a></div>`).join("")}
         <div class="idea-foot">
           <span class="meta">${[globalClientFilter === "all" && CLIENT_BY_ID[i.client_id].name, IDEA_SOURCE[i.source] || i.source, ago(i.created_at)].filter(Boolean).map(escapeHtml).join(" · ")}</span>
-          <span class="idea-actions">${smallBtn("Edit", `openIdeaForm('${i.id}')`)}${ready
+          <span class="idea-actions">${packOf(i) ? smallBtn("Delete", `deleteIdea('${i.id}')`) : smallBtn("Edit", `openIdeaForm('${i.id}')`)}${ready
             ? smallBtn("← Back to inbox", `moveIdea('${i.id}', 'new')`) + `<button class="primary" onclick="approveIdea('${i.id}', this)">Send to film →</button>`
             : `<button class="primary" onclick="approveIdea('${i.id}', this)" title="Makes a To film card: the question plus a simple outline">Approve → To film</button>`}</span>
         </div>
@@ -1971,6 +1971,7 @@ async function renderIdeaDb() {
     <div class="idea-col"><div class="idea-col-head"><h2>Ready to go <span class="count">${ready.length}</span></h2></div>
       ${ready.map(i => card(i, true)).join("") || `<div class="empty">${q ? "No ideas match." : "Approved ideas go straight to To film."}</div>`}</div>
   </div>`;
+  wireInlinePacks(db);
 }
 document.getElementById("ideaSearch").addEventListener("input", () => renderIdeaDb());
 async function moveIdea(id, status) {
@@ -2004,18 +2005,51 @@ const QUESTION_FILMING = "This video is you answering the question below. Talk s
 // `bridge.py idea pack`, rules in team/question-video-guide.md). Hooks give
 // value, not attention hacks. The person filming picks the hook.
 const packOf = i => (i.pack && Array.isArray(i.pack.hooks) && i.pack.hooks.length) ? i.pack : null;
+// Tait, 2026-12-11: edit right on the card, no Edit button needed. Each
+// part is editable in place (click and type) and saves when you click away;
+// Enter ends a hook or the question. Outline: one step per line.
 function packHtml(i) {
   const p = packOf(i);
   if (!p) return HAS_PACK ? `<div class="meta pack-missing">Hooks, outline and script not written yet. Ask Claude to "write the idea packs".</div>` : "";
-  const outline = (p.outline || []).filter(Boolean);
-  return `<div class="idea-pack">
-    <div class="pack-label">1. The question to answer</div><div class="pack-q">${escapeHtml(p.question || i.title)}</div>
+  const ed = (key, text, cls, line) => `<div class="pack-edit ${cls}" contenteditable="plaintext-only" spellcheck="true" data-pk="${key}"${line ? " data-line" : ""} title="Click to edit">${escapeHtml(text || "")}</div>`;
+  const outline = (p.outline || []).filter(Boolean).map((o, n) => `${n + 1}. ${o}`).join("\n");
+  return `<div class="idea-pack" data-pack="${i.id}">
+    <div class="pack-label">1. The question to answer</div>${ed("q", p.question || i.title, "pack-q", true)}
     <div class="pack-label">2. Hooks, best first</div>
-    <ol class="pack-hooks">${p.hooks.map(h => `<li><div>${escapeHtml(h.text)}</div>${h.structure ? `<div class="pack-structure">Structure: ${escapeHtml(h.structure)}</div>` : ""}</li>`).join("")}</ol>
+    <ol class="pack-hooks">${p.hooks.map((h, n) => `<li>${ed("h" + n, h.text, "", true)}<div class="pack-structure">Structure: ${ed("s" + n, h.structure, "pack-structure-text", true)}</div></li>`).join("")}</ol>
     <details class="pack-more"><summary>3. Outline and 4. Script</summary>
-      ${outline.length ? `<div class="pack-label">Outline</div><ol class="pack-outline">${outline.map(o => `<li>${escapeHtml(o)}</li>`).join("")}</ol>` : ""}
-      ${p.script ? `<div class="pack-label">Script</div><div class="pack-script">${escapeHtml(p.script).replace(/\n/g, "<br>")}</div>` : ""}
-    </details></div>`;
+      <div class="pack-label">Outline <span class="pack-hint">(one step per line)</span></div>${ed("o", outline, "pack-outline")}
+      <div class="pack-label">Script</div>${ed("script", p.script, "pack-script")}
+    </details><div class="meta pack-saved" aria-live="polite"></div></div>`;
+}
+// Read the card's editable parts back into a pack.
+function packFromCard(box, i) {
+  const v = k => { const el = box.querySelector(`[data-pk="${k}"]`); return el ? el.textContent.replace(/\u00a0/g, " ") : ""; };
+  const old = i.pack || {}, oldHooks = old.hooks || [];
+  const hooks = [0, 1, 2].map(n => ({ text: v("h" + n).trim(), structure: v("s" + n).trim(), why: (oldHooks[n] || {}).why }))
+    .filter(h => h.text).map(h => (h.why ? h : { text: h.text, structure: h.structure }));
+  const outline = v("o").split("\n").map(l => l.replace(/^\s*\d+[.)]\s*/, "").trim()).filter(Boolean);
+  return Object.assign({}, old, { question: v("q").trim() || i.title, hooks, outline, script: v("script").trim() });
+}
+async function saveInlinePack(box) {
+  const i = IDEAS.find(x => x.id === box.dataset.pack);
+  if (!i) return;
+  const pack = packFromCard(box, i);
+  if (JSON.stringify(pack) === JSON.stringify(i.pack)) return;
+  const msg = box.querySelector(".pack-saved");
+  if (!pack.hooks.length) { msg.textContent = "Keep at least one hook."; return; }
+  msg.textContent = "Saving…";
+  const { error } = await sbClient.from("social_ideas").update({ pack }).eq("id", i.id);
+  if (error) { msg.textContent = "Couldn't save: " + error.message; return; }
+  i.pack = pack;
+  msg.textContent = "Saved";
+  setTimeout(() => { if (msg.textContent === "Saved") msg.textContent = ""; }, 2000);
+}
+function wireInlinePacks(root) {
+  root.querySelectorAll(".idea-pack[data-pack]").forEach(box => {
+    box.addEventListener("focusout", e => { if (!box.contains(e.relatedTarget)) saveInlinePack(box); });
+    box.querySelectorAll("[data-line]").forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); el.blur(); } }));
+  });
 }
 function questionCard(idea) {
   const p = packOf(idea);
