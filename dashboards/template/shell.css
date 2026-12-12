@@ -1065,6 +1065,9 @@ html body.glass :is(.main .card, .main .agent-card, .main .idea-card, .modal-box
   box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 4px 14px rgba(0,0,0,.3);
 }
 html body.glass :is(.main .card, .modal-box) :is(button, .btn).reject { color:#E3CFA8; }
+/* Tait, 2026-12-11: "Delete idea" on a client's card is red, not gold. */
+html body :is(button, .btn).reject.danger, html body.glass :is(.main .card, .modal-box) :is(button, .btn).reject.danger { color:#fff; background:#C2413A; border-color:#C2413A; }
+html body :is(button, .btn).reject.danger:hover, html body.glass :is(.main .card, .modal-box) :is(button, .btn).reject.danger:not(.chip):hover { background:#A8352F; border-color:#A8352F; color:#fff; }
 /* Bubbles (badges, chips inside cards): small glass capsules. */
 html body.glass :is(.main, .modal-box) .badge { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); box-shadow:inset 1px 1px 0 rgba(255,255,255,.2); }
 html body.glass .main .card .chip.active, html body.glass .modal-box .chip.active { background:var(--glass-sel); color:#fff; box-shadow:inset 1px 1px 0 rgba(255,255,255,.45); }

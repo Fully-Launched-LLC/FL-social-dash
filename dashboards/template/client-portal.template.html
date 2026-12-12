@@ -501,7 +501,7 @@ function wireActions(root, video) {
     if (key === "request_revisions") return;
     const b = document.createElement("button");
     b.textContent = a.label;
-    b.className = a.destructive ? "reject" : a.needsNote ? "" : "primary";
+    b.className = key === "reject" ? "reject danger" : a.destructive ? "reject" : a.needsNote ? "" : "primary";
     b.onclick = () => {
       if (a.needsNote) return openNoteBox(root, noteBox, video, key);
       if (key === "reject") return confirmStep("Delete this idea?",
