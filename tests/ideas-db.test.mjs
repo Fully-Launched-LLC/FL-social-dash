@@ -103,6 +103,13 @@ chk("edit saves", (await db.query(`select format from social_ideas where source=
 btnIn("Snow rules", "Edit").click(); await settle();
 [...d.querySelectorAll(".modal-box button")].find(b => b.textContent === "Delete").click(); await settle();
 chk("delete removes it", !(await db.query(`select 1 from social_ideas where source='sandcastles'`)).rows.length);
+// Tait, 2026-12-11: the client's card reads how to film it, the question,
+// the 3 hooks, the outline, then the script (only if needed).
+const cl = await openPage("clients/portal.html", CL, "https://fl.test/clients/gg");
+const ct = cl.d.body.textContent;
+const at = x => ct.indexOf(x);
+chk("client card order: how to film, question, hooks, outline, script", at("This video is you answering") > -1 && at("This video is you answering") < at("Question to answer on camera")
+  && at("Question to answer on camera") < at("3 hooks, best first") && at("3 hooks, best first") < at("Outline") && at("Outline") < at("just talking naturally will look a lot better") , ct.slice(0, 1500));
 chk("no page errors", !op.ui.errors.length, op.ui.errors);
 console.log(`${counts.pass} passed, ${counts.fail} failed`);
 process.exit(counts.fail ? 1 : 0);
