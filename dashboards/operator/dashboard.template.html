@@ -319,7 +319,7 @@ async function loadLiveData() {
       onboardingQuestions: c.onboarding_questions || null,
       skipOnboarding: !!c.skip_onboarding,
       skipClientReview: !!c.skip_client_review,   // opted out of reviewing (038)
-      personalBrand: !!c.personal_brand,     // personal brand (041): Your voice onboarding, Random Video Dump, Idea Drop
+      personalBrand: !!c.personal_brand,     // personal brand (041): Your voice onboarding, Idea Drop (drop a video)
       postsPerWeek: c.posts_per_week || null,   // Posting plan target (042); null = none
       postTime: c.post_time || null, postTimezone: c.post_timezone || null,   // usual posting time + zone (043)
       driveFolders: { footageUploads: f.footage_uploads, finalEdits: f.final_edits, brandVoice: f.brand_voice,
@@ -1357,7 +1357,7 @@ function openClientPanel(clientId) {
     ${lbl("Previous Content folder (their existing footage goes here during onboarding)")}<input type="text" id="cpPrevious" value="${escapeHtml(f.previousContent || "")}" style="width:100%;margin-bottom:10px">
     ${lbl("Raw footage folder (Google Drive link)")}<input type="text" id="cpFootage" value="${escapeHtml(f.footageUploads || "")}" style="width:100%;margin-bottom:10px">
     <label style="display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;font-size:0.9rem"><input type="checkbox" id="cpPersonalBrand" ${c.personalBrand ? "checked" : ""} style="width:auto;margin-top:3px">
-      <span>Personal brand: their onboarding asks for their voice (not brand files, no footage step), and their portal has Random Video Dump and Idea Drop tabs</span></label>
+      <span>Personal brand: their onboarding asks for their voice (not brand files, no footage step), and their portal has an Idea Drop tab where they drop videos for us to edit</span></label>
     ${lbl("Random Video Dump folder (Google Drive link)")}<input type="text" id="cpRandomFolder" value="${escapeHtml(f.randomVideos || "")}" style="width:100%;margin-bottom:10px">
     ${lbl("Finished video folder (Google Drive link)")}<input type="text" id="cpFinal" value="${escapeHtml(f.finalEdits || "")}" style="width:100%;margin-bottom:10px">
     ${lbl("Brand guidelines (Google Doc link — the editor sees it on every video)")}<input type="text" id="cpBrand" value="${escapeHtml(f.brandVoice || "")}" style="width:100%;margin-bottom:10px">

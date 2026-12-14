@@ -36,13 +36,15 @@ const plus = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
 // The tab: only where it's turned on.
 const cp = await openPage("clients/portal.html", CL, "https://fl.test/clients/matteo-warren");
-const nav = cp.d.querySelector('.nav-item[data-view="dump"]');
-chk("Matteo's portal has a Random Video Dump tab", nav && nav.style.display !== "none" && nav.textContent === "Random Video Dump");
-chk("…next to To Do and Content Calendar", Array.from(cp.d.querySelectorAll(".nav-item")).map(n => n.textContent).slice(0, 3).join("|") === "To Do|Content Calendar|Random Video Dump");
+const nav = cp.d.querySelector('.nav-item[data-view="ideas"]');
+chk("Matteo's portal has an Idea Drop tab", nav && nav.style.display !== "none" && nav.textContent === "Idea Drop");
+chk("…next to To Do and Content Calendar", Array.from(cp.d.querySelectorAll(".nav-item")).map(n => n.textContent).slice(0, 3).join("|") === "To Do|Content Calendar|Idea Drop");
+chk("…and no separate Random Video Dump tab", !cp.d.querySelector('.nav-item[data-view="dump"]') && !cp.d.getElementById("view-dump"));
+chk("…the Idea Drop is just a video drop: no Add idea form", cp.d.querySelector("#view-ideas #dumpDrop") && !cp.d.getElementById("ideaAdd") && !cp.d.getElementById("ideaList"));
 chk("…a drop zone that takes videos", cp.d.querySelector("#dumpDrop.dropzone") && cp.d.getElementById("dumpFile").accept === "video/*");
 chk("…empty to start", cp.d.getElementById("dumpList").textContent.includes("Nothing here yet"));
 const gg = await openPage("clients/portal.html", CL2, "https://fl.test/clients/grad-gig");
-chk("a client without it has no tab", gg.d.querySelector('.nav-item[data-view="dump"]').style.display === "none");
+chk("a client without it has no tab", gg.d.querySelector('.nav-item[data-view="ideas"]').style.display === "none");
 
 // Drop a video.
 const pick = cp.d.getElementById("dumpFile");
@@ -74,23 +76,8 @@ chk("operators can't call it as a client", /Only a client login/.test((await as(
 const op = await openPage("operator/dashboard.html", OP, "https://fl.test/operator/dashboard.html");
 chk("the operator dashboard tags it Random video", op.d.body.textContent.includes("Random video: coffee shop idea") && op.d.body.textContent.includes("· Random video"));
 
-// ── Idea Drop ──
-const ideasNav = cp.d.querySelector('.nav-item[data-view="ideas"]');
-chk("Matteo's portal has an Idea Drop tab", ideasNav && ideasNav.style.display !== "none" && ideasNav.textContent === "Idea Drop");
-chk("…not on Grad Gig's", gg.d.querySelector('.nav-item[data-view="ideas"]').style.display === "none");
-chk("…empty to start", cp.d.getElementById("ideaList").textContent.includes("No ideas yet"));
-cp.d.getElementById("ideaAdd").click(); await settle();
-cp.d.getElementById("idSave").click(); await settle();
-chk("an empty idea is caught", /Write the idea/.test(cp.d.getElementById("idErr").textContent));
-cp.d.getElementById("idBody").value = "The day I almost quit. Then a client called.";
-cp.d.getElementById("idLinks").value = "https://www.instagram.com/reel/abc";
-const ifl = cp.d.getElementById("idFiles");
-Object.defineProperty(ifl, "files", { value: [new cp.w.File(["png"], "screen shot.png", { type: "image/png" })], configurable: true });
-cp.d.getElementById("idSave").click(); await settle();
-const idea = (await db.query(`select * from social_ideas where client_id='${MW}'`)).rows[0];
-chk("the idea is saved for Tait, from the client", idea && idea.source === "client" && idea.status === "new" && idea.title === "The day I almost quit." && idea.links[0] === "https://www.instagram.com/reel/abc", idea);
-chk("…with its screenshot in their ideas folder", idea && idea.attachments[0].kind === "image" && idea.attachments[0].path.startsWith(`${MW}/`) && cp.ui.log.some(l => l.upload && l.upload.bucket === "ideas"));
-chk("it shows on their Idea Drop", cp.d.getElementById("ideaList").textContent.includes("The day I almost quit") && !!cp.d.querySelector('#ideaList img[src^="https://signed/"]'));
+// ── Ideas from the client (the database still keeps them apart) ──
+await db.exec(`insert into social_ideas (client_id,title,source) values ('${MW}','The day I almost quit.','client')`);
 chk("a client without personal brand can't drop one", !!(await as(CL2, `insert into social_ideas (client_id,title,source) values ('${GG}','x','client')`)).error);
 chk("a client can't drop one as Tait, or starred", !!(await as(CL, `insert into social_ideas (client_id,title,source) values ('${MW}','x','tait')`)).error
   && !!(await as(CL, `insert into social_ideas (client_id,title,source,starred) values ('${MW}','x','client',true)`)).error);
@@ -99,9 +86,6 @@ chk("they only see the ideas they dropped", (await as(CL, `select title from soc
 const op2 = await openPage("operator/dashboard.html", OP, "https://fl.test/operator/dashboard.html");
 op2.w.renderIdeaDb && await op2.w.renderIdeaDb(); await settle();
 chk("Tait sees it in Content Ideas, marked From the client", op2.d.getElementById("ideaDb").textContent.includes("The day I almost quit") && op2.d.getElementById("ideaDb").textContent.includes("From the client"));
-cp.d.querySelector("[data-idea-del]").click(); await settle();
-cp.d.getElementById("cfYes").click(); await settle();
-chk("they can delete an idea", (await db.query(`select count(*)::int n from social_ideas where client_id='${MW}' and source='client'`)).rows[0].n === 0);
 
 // ── Onboarding: Your voice, no footage, straight to the portal ──
 const NB = "d44e6fc3-dfea-42dc-902c-54724441040f", CL3 = "00000000-0000-0000-0000-00000000000f";
