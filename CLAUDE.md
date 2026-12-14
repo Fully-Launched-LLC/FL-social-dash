@@ -800,20 +800,19 @@ operator's client form) turns on three things:
   panel shows it under "Their voice". Your style (`brand.style = { links,
   notes, build_for_me, done }`): accounts (@handle) or reels they like, or
   "Build my style for me and skip"; shown under "Their style".
-- **Random Video Dump** tab on the portal: each video dropped goes into the
-  `footage` bucket at `<client>/random/`, then
-  `social_client_random_video(name, path)` makes its card straight into
-  editing (`ready_to_edit`, edit by +7, posts +14, `editor_brief.source =
-  'random_dump'`) and its raw footage row. The bridge (`move_footage`)
-  puts the file in `social_drive_folder_links.random_videos` ("06 Random
-  Video Dump" in their Drive folder), one folder per video, not Raw
-  Footage. Tagged "· Random video" on the operator's rows.
-- **Idea Drop** tab on the portal: ideas (words, links, screenshots, voice
-  notes in the `ideas` bucket under their folder) go into `social_ideas`
-  with `source = 'client'`, shown as "From the client" in Tait's Content
-  Ideas. Clients see and can delete only their own new ones (RLS).
+- **Idea Drop** tab on the portal (Tait, 2026-12-14: just a place to drop
+  a video; it replaced the old Random Video Dump tab and the old write-an-idea
+  form): each video dropped goes into the `footage` bucket at
+  `<client>/random/`, then `social_client_random_video(name, path)` makes its
+  card straight into editing (`ready_to_edit`, edit by +7, posts +14,
+  `editor_brief.source = 'random_dump'`) and its raw footage row. The bridge
+  (`move_footage`) puts the file in `social_drive_folder_links.random_videos`
+  ("06 Random Video Dump" in their Drive folder), one folder per video, not
+  Raw Footage. Tagged "· Random video" on the operator's rows. The
+  `social_ideas` client rules (RLS, `source = 'client'`) still stand, but the
+  portal no longer has a form for them.
 
-The walkthrough adds a step for each tab. Uploads over 6 MB use resumable
+The walkthrough adds a step for the tab. Uploads over 6 MB use resumable
 pieces (tus, now loaded on the portal too) and fall back to one plain
 upload if that fails; a failed voice memo save keeps the recording with
 "Try saving again".
