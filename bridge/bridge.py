@@ -1000,8 +1000,8 @@ The edit is due {v.get('due_to_edit') or 'soon'} (7 days before the post date)."
 def ask_for_captions(sb, c, v):
     desc = f"""Draft the posting copy for **{c['name']}: {v.get('title')}** (card `{v['id']}`), now on Tait's desk to review.
 Read `{bridge_cmd()} card get --id {v['id']}` and the client's identity (`{bridge_cmd()} doc get --client {c['slug']} --kind identity`). Following your rules (short hook caption, their CTA, Kallaway-style packaging):
-`{bridge_cmd()} captions put --id {v['id']} --caption "<post caption>" --on-screen "<on-screen caption>" --cover "<cover idea: frame + text>"`
-Tait edits them in "Approve & add captions"."""
+`{bridge_cmd()} captions put --id {v['id']} --caption "<caption idea 1, the best>" --caption2 "<caption idea 2, a different angle>" --on-screen "<on-screen caption>" --cover "<cover idea: frame + text>"`
+Tait sees the two caption ideas above his caption box when he approves, and writes his own from them."""
     return give_task("Content Poster", f"{c['name']}: captions for {v.get('title')}", desc)
 
 
@@ -1982,7 +1982,7 @@ def main(argv=None):
     rf.add_argument("--today", help="--dry: pretend it's this day (YYYY-MM-DD), e.g. a Monday")
     vd = sub.add_parser("video"); vd.add_argument("action", choices=["deliver"]); vd.add_argument("--id", required=True); vd.add_argument("--file", required=True)
     cp = sub.add_parser("captions"); cp.add_argument("action", choices=["put"]); cp.add_argument("--id", required=True)
-    cp.add_argument("--caption"); cp.add_argument("--on-screen"); cp.add_argument("--cover")
+    cp.add_argument("--caption"); cp.add_argument("--caption2"); cp.add_argument("--on-screen"); cp.add_argument("--cover")
     fw = sub.add_parser("footage"); fw.add_argument("action", choices=["where"]); fw.add_argument("--id", required=True)
     cd = sub.add_parser("card"); cd.add_argument("action", choices=["get", "put", "ready"]); cd.add_argument("--id", required=True)
     # A month of content cards at once (Tait, 2026-11-04): videos and
@@ -2214,6 +2214,10 @@ def main(argv=None):
         v = sb.select("social_videos", f"select=editor_brief&id=eq.{a.id}")[0]
         eb = dict(v.get("editor_brief") or {})
         eb["captionDraft"] = {k: x for k, x in (("caption", a.caption), ("onScreenCaption", a.on_screen), ("cover", a.cover)) if x}
+        # Two caption ideas shown above Tait's caption box (Tait, 2026-12-15).
+        ideas = [x.strip() for x in (a.caption, a.caption2) if x and x.strip()]
+        if any("\u2014" in x for x in ideas): sys.exit("No em dashes in captions.")
+        if ideas: eb["captionDraft"]["captions"] = ideas
         sb.update("social_videos", {"id": a.id}, {"editor_brief": eb})
         print("Saved the caption draft for Tait.")
     elif a.cmd == "footage":

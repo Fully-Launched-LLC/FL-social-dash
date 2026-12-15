@@ -474,6 +474,19 @@ function operatorReview(id) {
 // client's next open posting day). Clears the revisions and note: they're done.
 let POST_TIME_READY = false;
 
+// Two caption ideas from the agent, shown above the caption box (Tait,
+// 2026-12-15). Older drafts have just one caption.
+const captionIdeasOf = draft => (draft.captions && draft.captions.length ? draft.captions : draft.caption ? [draft.caption] : []).slice(0, 2);
+function captionIdeasHtml(draft) {
+  const ideas = captionIdeasOf(draft);
+  if (!ideas.length) return "";
+  return `<div class="cap-ideas" style="margin-bottom:12px">${lbl("Caption ideas")}${ideas.map((c, i) => `
+    <div class="cap-idea" style="border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:10px 12px;margin-bottom:8px">
+      <div style="white-space:pre-wrap">${escapeHtml(c)}</div>
+      <button style="font-size:0.78rem;padding:4px 10px;margin-top:6px" data-use-cap="${i}">Use this</button>
+    </div>`).join("")}</div>`;
+}
+
 function approveEdit(id) {
   const x = findVideo(id);
   if (!x) return;
@@ -486,13 +499,18 @@ function approveEdit(id) {
   const box = openModal(`
     <h2>${toPost ? "Approve for posting" : "Approve edit — add the caption"}</h2>
     <div class="meta" style="margin-bottom:12px">${escapeHtml(x.client.name)} · ${escapeHtml(v.title || "")}. ${optedOut ? `They opted out of reviewing, so this goes straight to <b>Ready to post</b>.` : toPost ? `They've used both rounds of changes, so this goes straight to <b>Ready to post</b>.` : "The client sees it when they approve it for posting."} Write the caption and your agent schedules the post.</div>
-    ${draft.caption && !v.caption ? `<div class="meta" style="margin-bottom:8px">Drafted by the Content Poster. Change anything.</div>` : ""}
-    ${textField("caption", "Caption (the post caption)", v.caption || draft.caption, 5)}
+    ${captionIdeasHtml(draft)}
+    ${textField("caption", "Caption (the post caption)", v.caption || "", 5)}
     <div class="auth-error" id="aeError"></div>
     <div style="display:flex;gap:8px;margin-top:8px">
       <button class="primary" id="aeSave">${escapeHtml(sendLabel)}</button>
       <button onclick="closeVideoModal()">Cancel</button>
     </div>`);
+  box.querySelectorAll("[data-use-cap]").forEach(b => b.onclick = () => {
+    const ta = box.querySelector('[data-f="caption"]');
+    ta.value = captionIdeasOf(draft)[+b.dataset.useCap] || "";
+    ta.focus();
+  });
   box.querySelector("#aeSave").onclick = async e => {
     const caption = box.querySelector('[data-f="caption"]').value.trim();
     if (!caption) { box.querySelector("#aeError").textContent = "Write the caption first."; return; }
@@ -513,12 +531,14 @@ function addCaption(id) {
     <h2>Add caption</h2>
     <div class="meta" style="margin-bottom:12px">${escapeHtml(x.client.name)} · ${escapeHtml(v.title || "")}</div>
     ${textField("onScreenCaption", "On-screen caption (text shown on the video)", v.onScreenCaption || draft.onScreenCaption, 2)}
-    ${textField("caption", "Caption (the post caption)", v.caption || draft.caption, 5)}
+    ${captionIdeasHtml(draft)}
+    ${textField("caption", "Caption (the post caption)", v.caption || "", 5)}
     <div class="auth-error" id="acError"></div>
     <div style="display:flex;gap:8px;margin-top:8px">
       <button class="primary" id="acSave">Save caption</button>
       <button onclick="closeVideoModal()">Cancel</button>
     </div>`);
+  box.querySelectorAll("[data-use-cap]").forEach(b => b.onclick = () => { box.querySelector('[data-f="caption"]').value = captionIdeasOf(draft)[+b.dataset.useCap] || ""; });
   box.querySelector("#acSave").onclick = async e => {
     const caption = box.querySelector('[data-f="caption"]').value.trim();
     if (!caption) { box.querySelector("#acError").textContent = "Write the caption first."; return; }
