@@ -372,6 +372,7 @@ async function loadLiveData() {
       onboardingQuestions: c.onboarding_questions || null,
       skipOnboarding: !!c.skip_onboarding,
       skipClientReview: !!c.skip_client_review,   // opted out of reviewing (038)
+      hideMoodboard: !!c.hide_moodboard,   // no Moodboard tab on their portal (045)
       personalBrand: !!c.personal_brand,     // personal brand (041): Your voice onboarding, Idea Drop (drop a video)
       postsPerWeek: c.posts_per_week || null,   // Posting plan target (042); null = none
       postTime: c.post_time || null, postTimezone: c.post_timezone || null,   // usual posting time + zone (043)
@@ -1401,6 +1402,8 @@ function openClientPanel(clientId) {
     ${lbl("Raw footage folder (Google Drive link)")}<input type="text" id="cpFootage" value="${escapeHtml(f.footageUploads || "")}" style="width:100%;margin-bottom:10px">
     <label style="display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;font-size:0.9rem"><input type="checkbox" id="cpPersonalBrand" ${c.personalBrand ? "checked" : ""} style="width:auto;margin-top:3px">
       <span>Personal brand: their onboarding asks for their voice (not brand files, no footage step), and their portal has an Idea Drop tab where they drop videos for us to edit</span></label>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;font-size:0.9rem"><input type="checkbox" id="cpHideMood" ${c.hideMoodboard ? "checked" : ""} style="width:auto;margin-top:3px">
+      <span>Hide the Moodboard tab on their portal</span></label>
     ${lbl("Random Video Dump folder (Google Drive link)")}<input type="text" id="cpRandomFolder" value="${escapeHtml(f.randomVideos || "")}" style="width:100%;margin-bottom:10px">
     ${lbl("Finished video folder (Google Drive link)")}<input type="text" id="cpFinal" value="${escapeHtml(f.finalEdits || "")}" style="width:100%;margin-bottom:10px">
     ${lbl("Brand guidelines (Google Doc link — the editor sees it on every video)")}<input type="text" id="cpBrand" value="${escapeHtml(f.brandVoice || "")}" style="width:100%;margin-bottom:10px">
@@ -1444,6 +1447,9 @@ function openClientPanel(clientId) {
     // Same for personal brand (041).
     const dump = document.getElementById("cpPersonalBrand").checked;
     if (dump || c.personalBrand) skipField.personal_brand = dump;
+    // Hide the Moodboard tab (045): only sent when on (or being turned off), so the form saves before 045 runs.
+    const hideMood = document.getElementById("cpHideMood").checked;
+    if (hideMood || c.hideMoodboard) skipField.hide_moodboard = hideMood;
     // Posts per week (042): only sent when set (or being cleared), so the form still saves before 042 runs.
     const perWeekRaw = document.getElementById("cpPerWeek").value.trim();
     const perWeek = perWeekRaw ? Math.round(Number(perWeekRaw)) : null;
