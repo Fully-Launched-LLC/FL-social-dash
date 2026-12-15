@@ -439,7 +439,7 @@ function operatorReview(id) {
   const changes = n => n.length ? `Send ${n.length} change${n.length === 1 ? "" : "s"} to the editor` : "Send changes to the editor";
   const opened = openReviewPlayer(v, {
     folders: x.client.driveFolders,
-    intro: `${escapeHtml(x.client.name)} · Edit review. Pause where something should change and leave a comment, or leave one about the whole video; the editor gets them with their times. The client never sees these.`,
+    intro: `${escapeHtml(x.client.name)} · Edit review. Pause where something should change and leave a comment, or leave one about the whole video; the editor gets them with their times. The client never sees these.${(v.editorBrief || {}).revisions ? `<div class="rv-sent-back" style="margin-top:8px"><b>You sent it back with:</b><div style="white-space:pre-wrap">${escapeHtml(v.editorBrief.revisions)}</div></div>` : ""}`,
     notesBy: ["operator"], canNote: true, authorRole: "operator", authorName: (ME && ME.name) || "Operator", canUploadCopy: true,
     buttons: [
       { label: clientRoundsUsed(v) ? "Approve for posting" : "Approve & add captions", cls: "primary", onClick: () => approveEdit(id) },
@@ -739,10 +739,11 @@ function openOperatorVideoModal(id) {
   const x = findVideo(id);
   if (!x) return;
   const banked = inIdeaBank(x), abandon = smallBtn("Abandon", `abandonAndDelete('${id}')`);
-  // At Edit review the card is just the review (Tait, 2026-11-01: "All i need
-  // is abandon, review and approve"): no folders, Edit or portal.
+  // At Edit review, clicking the video opens the review page itself, the same
+  // as "Review & comment" (Tait, 2026-12-15). It has Approve, Send changes and
+  // Abandon (Tait, 2026-11-01: "All i need is abandon, review and approve").
   if (x.video.status === "in_review") {
-    openVideoModal(x.client, x.video, { actionsHtml: operatorActionsHtml(x, true) + abandon, linkKeys: [] });
+    operatorReview(id);
     return;
   }
   // Ready to post: the post is done (Tait, 2026-11-02: "it should be review

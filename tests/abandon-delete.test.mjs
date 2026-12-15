@@ -38,10 +38,11 @@ const popup = () => op.d.querySelector(".rv-confirm");
 const answer = async label => { Array.from(popup().querySelectorAll("button")).find(b => b.textContent.trim() === label).click(); await settle(); };
 const calTitles = () => Object.values(op.w.eval("calendarByDay(filteredVideos(), calState)")).flat().map(e => e.x.video.title);
 
-// The card at Edit review: just the three.
+// Clicking a video at Edit review opens the review page itself (Tait,
+// 2026-12-15), the same as Review & comment: Approve, Send changes, Abandon.
 op.w.openOperatorVideoModal(await idOf("Bad cut")); await settle();
-let labels = modalLabels();
-chk("Edit review card: only Review & comment, Approve and Abandon", JSON.stringify(labels) === JSON.stringify(["Review & comment", "Approve & add captions", "Abandon"]), labels);
+let labels = Array.from(op.d.querySelectorAll("#videoModalBox .rv-actions button")).map(b => b.textContent.trim());
+chk("Edit review: clicking the video opens the review page", !!op.d.querySelector("#videoModalBox .rv") && JSON.stringify(labels) === JSON.stringify(["Approve & add captions", "Send changes to the editor", "Abandon"]), labels);
 chk("…the revisions it was sent back with still show", op.d.getElementById("videoModalBox").textContent.includes("Move the text up"));
 chk("no Comments & replies on its row", !videosTab().textContent.includes("Comments & replies"));
 
