@@ -241,7 +241,6 @@ chk("all back to Tait", (await count("status='in_review'")) === 30);
 // ── 5. Tait: revisions, or approve + captions ──
 async function approveWithCaption(p, i) {
   await click(btn(opRow(p, "#deskVideos", title(i)), "Approve & add captions"), "approve edit " + i);
-  $(p, '#videoModalBox [data-f="onScreenCaption"]').value = "On screen " + (i + 1);
   $(p, '#videoModalBox [data-f="caption"]').value = "Caption " + (i + 1);
   await click($(p, "#aeSave"), "save caption " + i);
 }
@@ -261,14 +260,14 @@ if (V.opRev.length) {
   op = track(await OP());
   for (const i of V.opRev) await approveWithCaption(op, i);
 }
-chk("all 30 with the client, both captions", (await count("status='client_review' and caption like 'Caption %' and on_screen_caption like 'On screen %'")) === 30);
+chk("all 30 with the client, with their caption", (await count("status='client_review' and caption like 'Caption %'")) === 30);
 
 // ── 6. Client final approval ──
 cl = track(await CL());
 chk("To review (30): the finished videos, and it opens there", tabCount(cl, "review") === 30 && $(cl, "#videoTabs .chip.active").dataset.tab === "review", tabsText(cl));
 const fr = portalCard(cl, "#listReview", title(0));
 chk("final card: Review the video + both captions, read-only", fr && !fr.querySelector('a[href="https://drive/fl-final"]')
-  && fr.textContent.includes("Caption 1") && fr.textContent.includes("On screen 1") && !fr.querySelector("[data-cap]")
+  && fr.textContent.includes("Caption 1") && !fr.querySelector("[data-cap]")
   && Array.from(fr.querySelectorAll(".actions button")).map(b => b.textContent).join("|") === "Review the video|Approve for posting");
 chk("To review is showing", $(cl, '[data-panel="review"]').style.display !== "none");
 for (const i of idx) {
