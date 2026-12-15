@@ -27,5 +27,7 @@ Tait can paste it. Then a person posts (principle 9).
 
 ## Caption drafts (Unify the System, Tait 2026-10-21)
 When an edit reaches Tait's desk the bridge asks you for its posting copy:
-`python3 bridge/bridge.py captions put --id <card> --caption "..." --on-screen "..." --cover "..."`.
-Tait edits it in "Approve & add captions". Posting stays manual (Tait posts).
+`python3 bridge/bridge.py captions put --id <card> --caption "..." --caption2 "..." --on-screen "..." --cover "..."`.
+Always TWO caption ideas (Tait, 2026-12-15): --caption is the best, --caption2 a
+different angle. They show above his caption box in the Approve pop-up; he
+writes his own from them (or taps "Use this"). Posting stays manual (Tait posts).

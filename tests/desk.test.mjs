@@ -97,12 +97,22 @@ chk("then the reminder goes", !d().getElementById("deskPost").textContent.includ
 const editMe = (await one(`select id from social_videos where title='Edit me'`)).id;
 [...d().querySelectorAll(`#deskVideos .vrow[data-id="${editMe}"] button`)].find(b => b.textContent === "Approve & add captions").click(); await settle();
 chk("the approve window only asks for the caption (Tait, 2026-12-15)", !d().getElementById("aeLater") && !d().querySelector('#videoModalBox [data-f="onScreenCaption"]') && !d().querySelector('#videoModalBox [data-f="platform"]') && !d().querySelector('#videoModalBox [data-f="postDate"]') && !!d().querySelector('#videoModalBox [data-f="caption"]'));
+chk("…with no caption ideas when the agent hasn't written any", !d().querySelector("#videoModalBox .cap-ideas"));
 d().getElementById("aeSave").click(); await settle();
 chk("…and won't approve without one", /Write the caption first/.test(d().getElementById("aeError").textContent) && (await one(`select status from social_videos where id=$1`, [editMe])).status !== "client_review");
 d().querySelector('#videoModalBox [data-f="caption"]').value = "My caption";
 d().getElementById("aeSave").click(); await settle();
 const later = await one(`select status, caption from social_videos where id=$1`, [editMe]);
 chk("Approve with the caption: on to the client", later.status === "client_review" && later.caption === "My caption", later);
+// Tait, 2026-12-15: the agent's two caption ideas sit above the box; the box starts empty.
+const ev = op.w.findVideo(editMe).video;
+ev.caption = null; ev.editorBrief = Object.assign({}, ev.editorBrief, { captionDraft: { caption: "Idea one", captions: ["Idea one", "Idea two"] } });
+op.w.approveEdit(editMe); await settle();
+chk("two caption ideas show above the caption box", [...d().querySelectorAll("#videoModalBox .cap-idea")].map(x => x.firstElementChild.textContent).join("|") === "Idea one|Idea two"
+  && d().querySelector('#videoModalBox [data-f="caption"]').value === "");
+d().querySelectorAll("#videoModalBox [data-use-cap]")[1].click();
+chk("…Use this puts it in the box to edit", d().querySelector('#videoModalBox [data-f="caption"]').value === "Idea two");
+op.w.closeVideoModal(); await settle();
 
 // One client's page.
 d().querySelector('.nav-item[data-view="clients"]').click(); await settle();
