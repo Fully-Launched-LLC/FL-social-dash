@@ -31,7 +31,7 @@ await db.query(`insert into social_footage (client_id,kind,name,drive_url) value
 
 let op = await openPage("operator/dashboard.html", OP, "https://fl.test/operator/dashboard.html");
 const d = () => op.d;
-chk("My desk is the home page", d().getElementById("view-desk").classList.contains("active") && d().getElementById("crumbPage").textContent === "My desk");
+chk("Content Pipeline (the old My desk) is the home page", d().getElementById("view-desk").classList.contains("active") && d().getElementById("crumbPage").textContent === "Content Pipeline");
 chk("sidebar order: My desk first, then Content Ideas, Clients, Content Calendar; no To Do page", [...d().querySelectorAll(".nav-item[data-view]")].map(n => n.dataset.view).join(",").startsWith("desk,ideabank,clients,calendar") && !d().getElementById("view-todo"));
 const tiles = () => [...d().querySelectorAll("#deskTiles .desk-tile")].map(t => t.textContent.trim());
 chk("7 queues with counts (all clients)", JSON.stringify(tiles()) === JSON.stringify(["2Ideas to review", "2Scripts to review", "1Documents to review", "1Ready to edit", "2Videos to review", "0Carousels to review", "1Content to post"]), tiles());
@@ -141,7 +141,8 @@ await db.query(`insert into social_videos (client_id,title,status,post_date) val
 op = await openPage("operator/dashboard.html", OP, "https://fl.test/operator/dashboard.html");
 const dueTitles = [...d().querySelectorAll("#deskDue .vrow b.video-card")].map(b => b.textContent);
 chk("Due soon lists overdue and due-now videos, soonest first", dueTitles.join() === "Late post,Post today", dueTitles);
-chk("each says what to do and when", d().getElementById("deskDue").textContent.includes("Post it · overdue since") && d().getElementById("deskDue").textContent.includes("Post it · today,"));
+const dueText = d().getElementById("deskDue").textContent.toLowerCase();
+chk("each says what to do and when", dueText.includes("post it · overdue since") && dueText.includes("post it · today,"), dueText);
 chk("Due soon is marked when it has something", d().getElementById("deskDueCard").classList.contains("due-hot"));
 chk("no page errors after Due soon", !op.ui.errors.length, op.ui.errors);
 

@@ -4,7 +4,54 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Fully Launched — Operator</title>
-<style>/*__SHELL_CSS__*//* My desk (Unify Phase 2): one tile per queue, then each queue. */
+<style>/*__SHELL_CSS__*//* Content Pipeline (Tait, 2026-12-15): one Kanban board per client, Idea → Posted. */
+.pipe-head { align-items:flex-end; }
+.pipe-eyebrow { font-size:0.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--sub2); font-weight:600; min-height:1em; }
+.pipe-runway { display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+.pipe-days { font-size:0.9rem; font-weight:600; padding:6px 12px; border-radius:999px; border:1.5px solid currentColor; white-space:nowrap; }
+.pipe-days b { font-size:1.35rem; margin-right:4px; }
+.pipe-flags { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+.pipe-flag { font-size:0.76rem; font-weight:700; padding:3px 9px; border-radius:999px; color:#fff; white-space:nowrap; }
+.pipe-red { color:#d93636; } .pipe-flag.pipe-red { background:#d93636; color:#fff; }
+.pipe-amber { color:#b7791f; } .pipe-flag.pipe-amber { background:#b7791f; color:#fff; }
+.pipe-green { color:#2f855a; } .pipe-flag.pipe-green { background:#2f855a; color:#fff; }
+.pipe-board { display:grid; grid-template-columns:repeat(6,minmax(200px,1fr)); gap:12px; overflow-x:auto; padding-bottom:10px; align-items:start; }
+.pipe-col { background:rgba(4,16,31,.04); border:1px solid var(--border); border-radius:12px; padding:10px; min-height:340px; transition:background .12s, border-color .12s; }
+.pipe-col.drop { background:rgba(168,136,79,.14); border-color:var(--gold); }
+.pipe-col-head { display:flex; align-items:center; gap:8px; margin:2px 2px 10px; }
+.pipe-col-head .lbl { font-size:0.78rem; font-weight:700; padding:3px 9px; border-radius:6px; }
+.pipe-col-head .cnt { font-size:0.72rem; color:var(--sub); background:rgba(4,16,31,.07); border-radius:999px; padding:1px 7px; }
+.pipe-col-head .add { margin-left:auto; border:0; background:none; font-size:1.1rem; color:var(--sub); cursor:pointer; padding:0 4px; }
+.pipe-lbl-idea { background:#e4e6ea; color:#3b4250; } .pipe-lbl-scripting { background:#efe3cc; color:#6b5427; }
+.pipe-lbl-editing { background:#f7d9a8; color:#7a4a05; } .pipe-lbl-review { background:#f6bf7c; color:#6e3a00; }
+.pipe-lbl-post { background:#f3a35c; color:#5c2a00; } .pipe-lbl-posted { background:#ec8a4a; color:#fff; }
+.pipe-card { background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px 11px; margin-bottom:8px; cursor:grab; position:relative; box-shadow:0 1px 2px rgba(4,16,31,.05); }
+.pipe-card:hover { border-color:var(--line-strong); }
+.pipe-card.dragging { opacity:.45; }
+.pipe-card .t { font-size:0.88rem; font-weight:500; line-height:1.3; color:var(--ink); padding-right:34px; }
+.pipe-card .tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; align-items:center; }
+.pipe-tag { font-size:0.7rem; color:var(--sub); white-space:nowrap; }
+.pipe-tag.age { background:rgba(47,133,90,.12); color:#2f855a; font-weight:600; padding:1px 7px; border-radius:5px; }
+.pipe-tag.age.old { background:rgba(4,16,31,.06); color:var(--sub); }
+.pipe-tag.ok { color:#2f855a; font-weight:600; }
+.pipe-tag.late { color:#d93636; font-weight:600; }
+.pipe-tag.kind { border:1px solid var(--border); border-radius:5px; padding:0 6px; }
+.pipe-card .mv { position:absolute; top:6px; right:6px; display:flex; gap:2px; opacity:0; transition:opacity .1s; }
+.pipe-card:hover .mv, .pipe-card:focus-within .mv { opacity:1; }
+.pipe-card .mv button { font-size:0.75rem; padding:1px 6px; line-height:1.2; }
+.pipe-more { font-size:0.78rem; color:var(--sub); text-align:center; padding:6px; }
+.pipe-clients { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:12px; }
+.pipe-client { cursor:pointer; }
+.pipe-client:hover { border-color:var(--line-strong); }
+.pipe-client .top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+.pipe-client .bar { display:flex; gap:4px; margin-top:12px; font-size:0.7rem; color:var(--sub); }
+.pipe-client .bar div { flex:1; text-align:center; background:rgba(4,16,31,.05); border-radius:6px; padding:5px 2px; }
+.pipe-client .bar b { display:block; font-size:0.95rem; color:var(--ink); }
+.pipe-waiting { margin-top:22px; }
+.pipe-waiting > summary { cursor:pointer; font-weight:600; padding:10px 2px; list-style:revert; }
+.pipe-waiting > summary .n { background:var(--gold); color:#fff; border-radius:999px; padding:1px 8px; font-size:0.75rem; }
+.pipe-waiting > summary .n:empty { display:none; }
+/* My desk (Unify Phase 2): one tile per queue, then each queue. */
 .desk-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:22px; }
 .desk-tile { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 14px; cursor:pointer; color:var(--ink); }
 .desk-tile b { display:block; font-size:1.6rem; line-height:1.1; }
@@ -136,7 +183,7 @@ body.navy-work .main .board-col.drop { background:rgba(255,255,255,.10); }
   <div class="brand"><span class="brand-mark" role="img" aria-label="Fully Launched"><picture><source media="(prefers-reduced-motion: reduce)" srcset="/assets/motion/logo-rocket.png"><img class="brand-rocket" src="/assets/motion/logo-rocket.webp" alt=""></picture><img src="/assets/motion/logo-wordmark.png" alt=""></span></div>
   <div class="sync-badge" id="authUserBadge"></div>
   <div class="nav-group">Workspace</div>
-  <div class="nav-item active" data-view="desk" data-label="My desk">My desk<span class="n" id="navDeskN" hidden></span></div>
+  <div class="nav-item active" data-view="desk" data-label="Content Pipeline">Content Pipeline<span class="n" id="navDeskN" hidden></span></div>
   <div class="nav-item" data-view="ideabank" data-label="Content Ideas">Content Ideas<span class="n" id="navBankN" hidden></span></div>
   <div class="nav-item" data-view="clients" data-label="Clients">Clients<span class="n" id="navClientsN" hidden></span></div>
   <div class="nav-item" data-view="calendar" data-label="Content Calendar">Content Calendar</div>
@@ -148,15 +195,20 @@ body.navy-work .main .board-col.drop { background:rgba(255,255,255,.10); }
 <main class="main">
 
   <div class="topbar">
-    <div class="crumbs">Operator / <b id="crumbPage">My desk</b></div>
+    <div class="crumbs">Operator / <b id="crumbPage">Content Pipeline</b></div>
     <div class="seg" id="globalClientFilter" role="group" aria-label="Client"></div>
   </div>
   <div id="loadError"></div>
 
   <section class="view active" id="view-desk">
-    <div class="page-head">
-      <div><h1>My desk</h1><p>Everything waiting on you, and nothing else. Approve it, or send it back with a note.</p></div>
+    <div class="page-head pipe-head">
+      <div><div class="pipe-eyebrow" id="pipeEyebrow"></div><h1>Content Pipeline</h1><p id="pipeSub"></p></div>
+      <div id="pipeRunway"></div>
     </div>
+    <div class="chip-row" id="pipeTypes"></div>
+    <div id="pipeBoard"></div>
+    <details class="pipe-waiting" id="pipeWaiting">
+      <summary>Waiting on you <span class="n" id="pipeWaitingN"></span> <span class="meta">Plans, documents, scripts and anything due soon.</span></summary>
     <div id="deskNotice"></div>
     <div class="desk-tiles" id="deskTiles"></div>
     <div id="deskAllClear"></div>
@@ -168,6 +220,7 @@ body.navy-work .main .board-col.drop { background:rgba(255,255,255,.10); }
     <div class="card" data-queue="videos"><h2>Videos to review</h2><div id="deskVideos"></div></div>
     <div class="card" data-queue="carousels"><h2>Carousels to review</h2><div id="deskCarousels"></div></div>
     <div class="card" data-queue="post"><h2>Content to post</h2><div id="deskPost"></div></div>
+    </details>
   </section>
 
   <section class="view" id="view-client">
@@ -2463,6 +2516,7 @@ function renderDesk() {
   if (clear && !ac.firstChild) ac.innerHTML = logoMotionHtml("fl-motion-clear", "You're all caught up.");
   if (!clear) ac.innerHTML = "";
   const nav = document.getElementById("navDeskN"); nav.hidden = !total; nav.textContent = total;
+  const wn = total + q.due.length; document.getElementById("pipeWaitingN").textContent = wn || "";
   document.getElementById("deskTiles").innerHTML = tiles.map(([k, label, n]) =>
     `<div class="desk-tile${n ? " hot" : ""}" data-go="${k}"><b>${n}</b><span>${escapeHtml(label)}</span></div>`).join("");
   document.querySelectorAll("#deskTiles .desk-tile").forEach(el => el.onclick = () =>
@@ -2508,6 +2562,198 @@ function renderDesk() {
   document.getElementById("deskDueCard").classList.toggle("due-hot", q.due.length > 0);
   document.getElementById("deskDue").innerHTML = q.due.length
     ? `<div class="vtable">${VROW_HEAD}${q.due.map(x => vrowHtml(x, dueBadge(timeSensitive(x)) + operatorActionsHtml(x))).join("")}</div>` : `<div class="empty">Nothing due in the next 3 days. You're on top of it.</div>`;
+}
+
+// ---------- Content Pipeline (Tait, 2026-12-15) ----------
+// The home page is one Kanban board per client: Idea → Scripting → Editing
+// → Ready to Review → Ready to Post → Posted. Every card (an idea, a video,
+// a LinkedIn post, a carousel) sits in one column; drag it, or use its
+// arrows, to move it. "All clients" shows each client's runway instead.
+// The old desk lists live on under "Waiting on you".
+const PIPE_COLS = [
+  { key: "idea", label: "Idea", to: "concept_pending" },
+  { key: "scripting", label: "Scripting", to: "to_film" },
+  { key: "editing", label: "Editing", to: "ready_to_edit" },
+  { key: "review", label: "Ready to Review", to: "in_review" },
+  { key: "post", label: "Ready to Post", to: "ready_to_post" },
+  { key: "posted", label: "Posted", to: "posted" },
+];
+const PIPE_KEYS = PIPE_COLS.map(c => c.key);
+const PIPE_OF_STATUS = { concept_pending: "idea", scripting: "scripting", script_review: "scripting", to_film: "scripting",
+  filmed: "editing", ready_to_edit: "editing", with_editor: "editing", in_review: "review", client_review: "review",
+  ready_to_post: "post", posted: "posted" };
+const PIPE_OF_CAROUSEL = { idea: "idea", with_editor: "editing", changes: "editing", to_review: "review", client_review: "review", approved: "post", posted: "posted" };
+const PIPE_CAROUSEL_TO = { idea: "idea", editing: "with_editor", review: "to_review", post: "approved", posted: "posted" };
+// A LinkedIn post is written, not filmed or edited.
+const PIPE_LINKEDIN_TO = { idea: "concept_pending", scripting: "script_review", post: "ready_to_post", posted: "posted" };
+const PIPE_TYPES = [["all", "All content"], ["video", "Videos"], ["linkedin", "LinkedIn posts"], ["carousel", "Carousels"]];
+const PIPE_POSTED_SHOWN = 25;
+// Runway (Tait: Luke with no edited videos reads "0 days of content, needs
+// filming"): edited content not yet posted, turned into days at the
+// client's posts a week (1 a day when it isn't set). Filming falls behind
+// when filmed + edited content covers under 2 weeks; ideas when everything
+// not yet filmed covers under 2 weeks.
+const PIPE_RUNWAY_WEEKS = 2;
+let PIPE_TYPE = "all";
+
+function pipeItems(clientId) {
+  const out = [];
+  VIDEOS.filter(x => x.client.id === clientId && PIPE_OF_STATUS[x.video.status]).forEach(x => {
+    const v = x.video, li = isLinkedInPost(v);
+    out.push({ kind: "video", id: v.id, col: PIPE_OF_STATUS[v.status], type: li ? "linkedin" : "video", title: v.title,
+      status: v.status, at: v.updatedAt || v.createdAt, date: v.postDate, x });
+  });
+  IDEAS.filter(i => i.client_id === clientId && !i.video_id && ["new", "in_plan", "approved"].includes(i.status)).forEach(i => {
+    out.push({ kind: "idea", id: i.id, col: "idea", type: "video", title: i.title, status: "idea", at: i.created_at, date: i.planned_post_date || i.requested_post_date || null, idea: i });
+  });
+  CAROUSELS.filter(c => c.client_id === clientId && PIPE_OF_CAROUSEL[c.status]).forEach(c => {
+    out.push({ kind: "carousel", id: c.id, col: PIPE_OF_CAROUSEL[c.status], type: "carousel", title: c.title, status: c.status, at: c.updated_at || c.created_at, date: c.post_date, car: c });
+  });
+  return out;
+}
+function pipeRunway(clientId) {
+  const items = pipeItems(clientId), perWeek = (CLIENT_BY_ID[clientId] || {}).postsPerWeek || 7;
+  const n = (...cols) => items.filter(i => cols.includes(i.col)).length;
+  const days = count => Math.floor(count * 7 / perWeek);
+  const buffer = PIPE_RUNWAY_WEEKS * 7;
+  const r = { days: days(n("review", "post")), perWeek,
+    needsFilming: days(n("editing", "review", "post")) < buffer,
+    needsIdeas: days(n("idea", "scripting")) < buffer };
+  r.tone = r.days < 7 ? "pipe-red" : r.days < buffer ? "pipe-amber" : "pipe-green";
+  return r;
+}
+function pipeRunwayHtml(clientId) {
+  const r = pipeRunway(clientId);
+  const flags = [r.needsFilming && "Needs filming", r.needsIdeas && "Needs more ideas"].filter(Boolean);
+  const tip = `Edited content that hasn't posted yet, at ${r.perWeek} post${r.perWeek === 1 ? "" : "s"} a week. Needs filming: filmed + edited content covers under ${PIPE_RUNWAY_WEEKS} weeks. Needs more ideas: ideas + scripted cards cover under ${PIPE_RUNWAY_WEEKS} weeks.`;
+  return `<div class="pipe-runway" title="${escapeHtml(tip)}">
+    <div class="pipe-days ${r.tone}"><b>${r.days}</b> day${r.days === 1 ? "" : "s"} of content</div>
+    <div class="pipe-flags">${flags.length ? flags.map(f => `<span class="pipe-flag pipe-red">${f}</span>`).join("") : `<span class="pipe-flag pipe-green">On track</span>`}</div></div>`;
+}
+const PIPE_SUBLABEL = { concept_pending: "With the client", scripting: "Being written", script_review: "Script review", to_film: "To film",
+  filmed: "Filmed", ready_to_edit: "Footage in", with_editor: "With editor", in_review: "Your review", client_review: "Client review",
+  ready_to_post: "", posted: "", changes: "Sent back", to_review: "Your review", approved: "" };
+function pipeAge(iso) {
+  if (!iso) return "";
+  const d = Math.floor((Date.now() - new Date(iso)) / 86400000);
+  return `<span class="pipe-tag age${d > 7 ? " old" : ""}">${d < 1 ? "just now" : d + "d"}</span>`;
+}
+function pipeCardHtml(it) {
+  const tags = [pipeAge(it.at)];
+  if (it.date) tags.push(`<span class="pipe-tag${it.col !== "posted" && it.date < todayISO() ? " late" : ""}">📅 ${escapeHtml(niceDate(it.date))}</span>`);
+  if (it.type === "linkedin") tags.push(`<span class="pipe-tag kind">LinkedIn</span>`);
+  if (it.type === "carousel") tags.push(`<span class="pipe-tag kind">Carousel</span>`);
+  if (it.kind === "idea") tags.push(`<span class="pipe-tag kind">Idea bank</span>`);
+  const sub = it.kind === "idea" ? "" : PIPE_SUBLABEL[it.status];
+  if (sub) tags.push(`<span class="pipe-tag">${escapeHtml(sub)}</span>`);
+  if (it.kind === "video" && it.x.video.status === "concept_pending" && inIdeaBank(it.x)) tags.push(`<span class="pipe-tag">Not sent yet</span>`);
+  if (it.kind === "video" && ["editing", "review"].includes(it.col)) tags.push(`<span class="pipe-tag">🎞 Footage</span>`);
+  if ((it.kind === "video" && it.status === "ready_to_post" && CLIENT_APPROVED[it.id]) || (it.kind === "carousel" && it.status === "approved"))
+    tags.push(`<span class="pipe-tag ok">✓ Approved</span>`);
+  const i = PIPE_KEYS.indexOf(it.col);
+  return `<div class="pipe-card" draggable="true" data-kind="${it.kind}" data-id="${escapeHtml(it.id)}" tabindex="0">
+    <div class="mv">${i > 0 ? `<button data-mv="${PIPE_KEYS[i - 1]}" title="Move to ${escapeHtml(PIPE_COLS[i - 1].label)}" aria-label="Move to ${escapeHtml(PIPE_COLS[i - 1].label)}">‹</button>` : ""}${i < PIPE_KEYS.length - 1 ? `<button data-mv="${PIPE_KEYS[i + 1]}" title="Move to ${escapeHtml(PIPE_COLS[i + 1].label)}" aria-label="Move to ${escapeHtml(PIPE_COLS[i + 1].label)}">›</button>` : ""}</div>
+    <div class="t">${escapeHtml(it.title || "(untitled)")}</div>
+    <div class="tags">${tags.join("")}</div></div>`;
+}
+function renderPipeline() {
+  const board = document.getElementById("pipeBoard");
+  const c = CLIENT_BY_ID[globalClientFilter];
+  document.getElementById("pipeEyebrow").textContent = c ? c.name : "";
+  document.getElementById("pipeSub").textContent = c
+    ? "Every piece of their content, from idea to posted. Drag a card (or use its arrows) to move it."
+    : "Pick a client to see their board.";
+  document.getElementById("pipeRunway").innerHTML = c ? pipeRunwayHtml(c.id) : "";
+  const types = document.getElementById("pipeTypes");
+  types.style.display = c ? "" : "none";
+  if (!c) {
+    board.innerHTML = `<div class="pipe-clients">${CLIENTS.map(cl => {
+      const items = pipeItems(cl.id);
+      return `<div class="card pipe-client" data-pc="${cl.id}"><div class="top"><b>${escapeHtml(cl.name)}</b>${pipeRunwayHtml(cl.id)}</div>
+        <div class="bar">${PIPE_COLS.map(col => `<div><b>${items.filter(i => i.col === col.key).length}</b>${escapeHtml(col.label.replace("Ready to ", ""))}</div>`).join("")}</div></div>`;
+    }).join("") || `<div class="empty">No clients yet.</div>`}</div>`;
+    board.querySelectorAll("[data-pc]").forEach(el => el.onclick = () => { globalClientFilter = el.dataset.pc; renderAll(); });
+    return;
+  }
+  const all = pipeItems(c.id);
+  types.innerHTML = PIPE_TYPES.map(([k, l]) => { const n = k === "all" ? all.length : all.filter(i => i.type === k).length;
+    return `<div class="chip${PIPE_TYPE === k ? " active" : ""}" data-pt="${k}">${escapeHtml(l)} <span class="meta">${n}</span></div>`; }).join("");
+  types.querySelectorAll("[data-pt]").forEach(el => el.onclick = () => { PIPE_TYPE = el.dataset.pt; renderPipeline(); });
+  const items = all.filter(i => PIPE_TYPE === "all" || i.type === PIPE_TYPE);
+  const sorted = col => {
+    const list = items.filter(i => i.col === col);
+    return col === "posted" ? list.sort((a, b) => (b.date || b.at || "").localeCompare(a.date || a.at || ""))
+      : list.sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || (a.title || "").localeCompare(b.title || "", undefined, { numeric: true }));
+  };
+  board.innerHTML = `<div class="pipe-board">${PIPE_COLS.map(col => {
+    const list = sorted(col.key), shown = col.key === "posted" ? list.slice(0, PIPE_POSTED_SHOWN) : list;
+    return `<div class="pipe-col" data-col="${col.key}">
+      <div class="pipe-col-head"><span class="lbl pipe-lbl-${col.key}">${escapeHtml(col.label)}</span><span class="cnt">${list.length}</span>
+        ${col.key === "idea" ? `<button class="add" title="Add an idea" aria-label="Add an idea" onclick="openIdeaForm(null)">+</button>` : ""}</div>
+      ${shown.map(pipeCardHtml).join("")}
+      ${list.length > shown.length ? `<div class="pipe-more">+ ${list.length - shown.length} older</div>` : ""}</div>`;
+  }).join("")}</div>`;
+  wirePipeline(board);
+}
+function wirePipeline(board) {
+  let drag = null;
+  board.querySelectorAll(".pipe-card").forEach(card => {
+    card.addEventListener("dragstart", e => { drag = { kind: card.dataset.kind, id: card.dataset.id }; card.classList.add("dragging");
+      if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", card.dataset.id); } });
+    card.addEventListener("dragend", () => { card.classList.remove("dragging"); board.querySelectorAll(".pipe-col.drop").forEach(c => c.classList.remove("drop")); });
+    card.addEventListener("click", e => {
+      const mv = e.target.closest("[data-mv]");
+      if (mv) { e.stopPropagation(); pipeMove(card.dataset.kind, card.dataset.id, mv.dataset.mv); return; }
+      pipeOpen(card.dataset.kind, card.dataset.id);
+    });
+    card.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === card) pipeOpen(card.dataset.kind, card.dataset.id); });
+  });
+  board.querySelectorAll(".pipe-col").forEach(col => {
+    col.addEventListener("dragover", e => { if (!drag) return; e.preventDefault(); col.classList.add("drop"); });
+    col.addEventListener("dragleave", e => { if (!col.contains(e.relatedTarget)) col.classList.remove("drop"); });
+    col.addEventListener("drop", e => { e.preventDefault(); col.classList.remove("drop"); if (drag) pipeMove(drag.kind, drag.id, col.dataset.col); drag = null; });
+  });
+}
+function pipeOpen(kind, id) {
+  if (kind === "video") openOperatorVideoModal(id);
+  else if (kind === "idea") openIdeaForm(id);
+  else if (kind === "carousel") openCarousel(id);
+}
+async function pipeMove(kind, id, col) {
+  const target = PIPE_COLS.find(c => c.key === col);
+  if (!target) return;
+  if (kind === "idea") {
+    if (col === "idea") return;
+    const idea = IDEAS.find(i => i.id === id);
+    if (!idea) return;
+    // Same as Approve → To film on Content Ideas, then on to the column it was dropped in.
+    const r = await makeCard(idea, Object.assign({ status: col === "scripting" ? "to_film" : target.to,
+      concept_approved_by: ME.id, concept_approved_at: new Date().toISOString() }, questionCard(idea)));
+    if (r.error) { alert(r.error); return; }
+    await loadLiveData();
+    return;
+  }
+  if (kind === "carousel") {
+    const c = CAROUSELS.find(x => x.id === id), to = PIPE_CAROUSEL_TO[col];
+    if (!c || PIPE_OF_CAROUSEL[c.status] === col) return;
+    if (!to) { alert("Carousels aren't scripted. Move it to Idea or Editing instead."); return; }
+    const { error } = await sbClient.from("social_carousels").update({ status: to }).eq("id", id);
+    if (error) { alert("Couldn't move it: " + error.message); return; }
+    await loadLiveData();
+    return;
+  }
+  const x = findVideo(id);
+  if (!x || PIPE_OF_STATUS[x.video.status] === col) return;
+  const v = x.video, li = isLinkedInPost(v);
+  const to = li ? PIPE_LINKEDIN_TO[col] : target.to;
+  if (!to) { alert("LinkedIn posts aren't filmed or edited. Move it to Idea, Scripting, Ready to Post or Posted."); return; }
+  const patch = { status: to };
+  // Past Idea means the client can see it: stamp gate 1 the way Send to client does.
+  if (col !== "idea" && !v.conceptApprovedAt) Object.assign(patch, { conceptApprovedBy: ME.id, conceptApprovedAt: new Date().toISOString() });
+  if (col !== "idea" && inIdeaBank(x)) { const eb = Object.assign({}, v.editorBrief); delete eb.ideaBank; patch.editorBrief = eb; }
+  // Footage arriving: the same edit-by / post dates as "Video has been filmed".
+  if (col === "editing" && PIPE_KEYS.indexOf(PIPE_OF_STATUS[v.status]) < PIPE_KEYS.indexOf("editing")) Object.assign(patch, footageDates(v));
+  await updateVideo(id, patch);
 }
 
 async function setIdeaStatus(id, status) {
@@ -2722,7 +2968,7 @@ function addFootage(clientId) {
 function renderAll() {
   const cn = document.getElementById("navClientsN"); cn.hidden = !CLIENTS.length; cn.textContent = CLIENTS.length;
   renderGlobalClientFilter();
-  renderDesk(); renderCalendar(); renderIdeaDb(); renderAllClients(); renderEditors(); renderAgentRoom();
+  renderDesk(); renderPipeline(); renderCalendar(); renderIdeaDb(); renderAllClients(); renderEditors(); renderAgentRoom();
   if (document.getElementById("view-client").classList.contains("active")) renderClientPage();
   renderLibrary();
 }
