@@ -629,11 +629,10 @@ page's own `resolveAccess()` passes. Client-portal access is decided by RLS:
 the page fetches the `social_clients` row for the URL's slug, and a client
 login only gets its own row back.
 
-**Before creating any client or editor login:** the CRM's tables in the
-same project allow any authenticated user (see the note at the end of
-001). A client or editor login would be able to read and write the CRM,
-including financials, until the CRM's policies check team membership. That
-fix belongs in the fully-launched-crm repo and is not done yet.
+**CRM access:** the CRM's tables are in the same project, and client and
+editor logins can't read them. Team-only RLS (`is_team_member`) is
+confirmed live on `leads`, `deals`, `meeting_notes`, `team_members` and
+`time_entries` (2026-12-15).
 
 **Client invites** (Clients → "Invite to portal" / "Resend invite", or
 automatically when a new client is created) go through `/api/invite`: a
@@ -650,9 +649,8 @@ email matching a client's `contact_email` opens a portal,
 no "email me a sign-in link" on the login screen (removed 2026-10-12, Tait:
 nobody gets in without an email from him).
 Invites are **on** (`INVITES_ENABLED = true` in the operator template)
-since 2026-09-29, Tait's decision. The CRM fix is written
-(`supabase/crm/013_team_only_access.sql`, tested) but must be run in the SQL
-Editor; until then any client login can read the CRM. Setup steps (redirect
+since 2026-09-29, Tait's decision. The CRM's team-only RLS fix
+(`supabase/crm/013_team_only_access.sql`) is live. Setup steps (redirect
 URLs, domain, keys): `ONBOARDING-SETUP.md`.
 
 "Forgot password? Create a new one." (Tait, 2026-10-12) calls
@@ -1374,8 +1372,7 @@ which must point at a Supabase Auth user.
   "Pick editor" list and can use the editor dashboard.
 - **A real editor:** Supabase → Authentication → Add user (their email),
   then `insert into social_editors (id, name, email) values ('<their auth
-  user id>', '<name>', '<email>');`. Blocked on the CRM fix above, like
-  client logins.
+  user id>', '<name>', '<email>');`.
 - **Offboarding:** `update social_editors set active = false where email =
   '<email>';` and sign them out in Supabase Auth.
 
@@ -1413,7 +1410,8 @@ As of 2026-09-23:
   outlines waiting on Tait's voice memo). Both self-serve, both in Supabase.
 - **Migration 003** must be run in Supabase before the rebuilt dashboards
   work — the client and editor buttons call its functions.
-- **No client or editor logins exist yet**, pending the CRM RLS fix.
+- **No client or editor logins exist yet.** The CRM RLS fix they were
+  waiting on is live.
 
 ## Blueprint vs. built
 
@@ -1433,8 +1431,7 @@ As of 2026-09-23:
 
 ## Backlog
 
-1. Run the CRM RLS fix (`supabase/crm/013_team_only_access.sql`) and
-   migrations 008 and 009, then the rest of `ONBOARDING-SETUP.md`.
+1. Run migrations 008 and 009 (the CRM RLS fix is live), then the rest of `ONBOARDING-SETUP.md`.
 2. ~~Password reset~~ — done: `/welcome?mode=reset`.
 3. Repoint or retire `calendar-planner`; find where the skills live.
 4. Analytics (manual entry first), then the monthly performance loop tied
