@@ -468,73 +468,42 @@ function operatorReview(id) {
     if (rv) rv.parentNode.insertBefore(el, rv);
   });
 }
-// Approving an edit is where the posting details go on: caption,
-// on-screen caption, platforms and post date, then it's off to the client
-// for final approval. Clears the revisions and note — they're done.
+// Approving an edit (Tait, 2026-12-15): the only thing to add is the post
+// caption. Platforms, post date and time stay as they are on the card; the
+// agent schedules the post from Ready to post (a card with no date gets the
+// client's next open posting day). Clears the revisions and note: they're done.
 let POST_TIME_READY = false;
-// The time box for a post (043): blank = the client's usual time. Saved only
-// when it differs from that, so changing the client's time moves every card
-// still on the default.
-function postTimeField(v, client) {
-  if (!POST_TIME_READY) return "";
-  const tz = client.postTimezone ? " (" + (TZ_SHORT[client.postTimezone] || client.postTimezone) + ")" : "";
-  return `<div>${lbl("Post time" + tz + ". The Telegram reminder goes out then")}<input type="time" data-f="postTime" value="${escapeHtml(postTimeOf(v, client))}" style="width:100%"></div>`;
-}
-function postTimeValue(box, client) {
-  const el = box.querySelector('[data-f="postTime"]');
-  if (!el) return {};
-  const t = el.value || null, usual = client.postTime ? String(client.postTime).slice(0, 5) : null;
-  return { postTime: t && t !== usual ? t : null };
-}
 
 function approveEdit(id) {
   const x = findVideo(id);
   if (!x) return;
-  const v = x.video;
+  const v = x.video, draft = (v.editorBrief || {}).captionDraft || {};
   // After the client's last round of changes, it's Tait's to approve for
   // posting; it doesn't go back to the client (Tait, 2026-10-09).
   // A client who opted out of reviewing (migration 038) gets it straight to Ready to post too.
   const optedOut = !!x.client.skipClientReview;
   const toPost = clientRoundsUsed(v) || optedOut, sendLabel = toPost ? "Approve for posting" : "Approve & send to client";
   const box = openModal(`
-    <h2>${toPost ? "Approve for posting" : "Approve edit — add captions"}</h2>
-    <div class="meta" style="margin-bottom:12px">${escapeHtml(x.client.name)} · ${escapeHtml(v.title || "")}. ${optedOut ? `They opted out of reviewing, so this goes straight to <b>Ready to post</b>. Check the captions.` : toPost ? `They've used both rounds of changes, so this goes straight to <b>Ready to post</b>. Check the captions.` : "The client sees these when they approve it for posting."}</div>
-    ${(v.editorBrief || {}).captionDraft && !v.caption ? `<div class="meta" style="margin-bottom:8px">Drafted by the Content Poster. Change anything.${v.editorBrief.captionDraft.cover ? ` Cover idea: ${escapeHtml(v.editorBrief.captionDraft.cover)}` : ""}</div>` : ""}
-    ${textField("onScreenCaption", "On-screen caption (text shown on the video)", v.onScreenCaption || ((v.editorBrief || {}).captionDraft || {}).onScreenCaption, 2)}
-    ${textField("caption", "Caption (the post caption)", v.caption || ((v.editorBrief || {}).captionDraft || {}).caption, 5)}
-    ${textField("platform", "Platforms (comma-separated)", (v.platform || []).join(", "))}
-    ${dateField("postDate", "Post date", v.postDate)}
-    ${postTimeField(v, x.client)}
+    <h2>${toPost ? "Approve for posting" : "Approve edit — add the caption"}</h2>
+    <div class="meta" style="margin-bottom:12px">${escapeHtml(x.client.name)} · ${escapeHtml(v.title || "")}. ${optedOut ? `They opted out of reviewing, so this goes straight to <b>Ready to post</b>.` : toPost ? `They've used both rounds of changes, so this goes straight to <b>Ready to post</b>.` : "The client sees it when they approve it for posting."} Write the caption and your agent schedules the post.</div>
+    ${draft.caption && !v.caption ? `<div class="meta" style="margin-bottom:8px">Drafted by the Content Poster. Change anything.</div>` : ""}
+    ${textField("caption", "Caption (the post caption)", v.caption || draft.caption, 5)}
     <div class="auth-error" id="aeError"></div>
     <div style="display:flex;gap:8px;margin-top:8px">
       <button class="primary" id="aeSave">${escapeHtml(sendLabel)}</button>
-      <button id="aeLater">Add caption later</button>
       <button onclick="closeVideoModal()">Cancel</button>
     </div>`);
-  // Tait, 2026-11-11: approve the video now, write the caption later. It
-  // moves on without one; "Caption needed" + Add caption follow it.
-  box.querySelector("#aeLater").onclick = async e => {
-    e.target.disabled = true; e.target.textContent = "Saving…";
-    const platform = box.querySelector('[data-f="platform"]').value.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
-    const caption = box.querySelector('[data-f="caption"]').value.trim() || null;
-    const onScreenCaption = box.querySelector('[data-f="onScreenCaption"]').value.trim() || null;
-    const editorBrief = Object.assign({}, v.editorBrief, { revisions: null, captionLater: !caption });
-    const ok = await updateVideo(id, Object.assign({ caption, onScreenCaption, platform, editorBrief, postDate: box.querySelector('[data-f="postDate"]').value || null, note: null, status: toPost ? "ready_to_post" : "client_review" }, postTimeValue(box, x.client)));
-    if (ok) closeVideoModal(); else { e.target.disabled = false; e.target.textContent = "Add caption later"; }
-  };
   box.querySelector("#aeSave").onclick = async e => {
     const caption = box.querySelector('[data-f="caption"]').value.trim();
-    if (!caption) { box.querySelector("#aeError").textContent = "Add the caption first."; return; }
+    if (!caption) { box.querySelector("#aeError").textContent = "Write the caption first."; return; }
     e.target.disabled = true; e.target.textContent = "Saving…";
-    const platform = box.querySelector('[data-f="platform"]').value.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
-    const onScreenCaption = box.querySelector('[data-f="onScreenCaption"]').value.trim() || null;
     const editorBrief = Object.assign({}, v.editorBrief, { revisions: null, captionLater: false });
-    const ok = await updateVideo(id, Object.assign({ caption, onScreenCaption, platform, editorBrief, postDate: box.querySelector('[data-f="postDate"]').value || null, note: null, status: toPost ? "ready_to_post" : "client_review" }, postTimeValue(box, x.client)));
+    const ok = await updateVideo(id, { caption, onScreenCaption: v.onScreenCaption || draft.onScreenCaption || null, editorBrief, note: null, status: toPost ? "ready_to_post" : "client_review" });
     if (ok) closeVideoModal(); else { e.target.disabled = false; e.target.textContent = sendLabel; }
   };
 }
-// A video approved with "Add caption later": write the captions any time
-// after, without moving it (Tait, 2026-11-11).
+// A video approved before 2026-12-15 with "Add caption later" (gone now):
+// write the caption any time after, without moving it (Tait, 2026-11-11).
 const needsCaption = v => !isLinkedInPost(v) && !v.caption && ["client_review", "ready_to_post"].includes(v.status);
 function addCaption(id) {
   const x = findVideo(id);
