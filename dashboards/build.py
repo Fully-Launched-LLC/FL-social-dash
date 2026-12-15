@@ -16,6 +16,7 @@ clients or videos never needs a rebuild.
 Usage: python3 dashboards/build.py
 """
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -45,6 +46,9 @@ def ai_team():
 
 
 def inline_shell(html):
+    # Our HTML comments are notes to ourselves; don't serve them. Runs before
+    # the shell code goes in, so it only ever touches the template.
+    html = re.sub(r"[ \t]*<!--.*?-->\n?", "", html, flags=re.S)
     html = html.replace("/*__SHELL_CSS__*/", SHELL_CSS)
     html = html.replace("/*__SHELL_JS__*/", SHELL_JS)
     html = html.replace("/*__AUTH_JS__*/", AUTH_JS)
@@ -72,6 +76,8 @@ def main():
     # A new client's onboarding, and the "Set a new password" page
     # (/welcome?mode=reset). vercel.json rewrites /welcome here.
     write("welcome.html", inline_shell((TEMPLATE_DIR / "welcome.template.html").read_text()))
+
+    # TODO: Add robots.txt Disallow after Google drops /operator/ from its index, around March 2027
 
     # The Fully Launched logo (white, from fullylaunched.com), shown in each
     # page's sidebar and on the login screen.
