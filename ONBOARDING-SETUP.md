@@ -11,22 +11,17 @@ paste it on the operator dashboard (Clients → **Onboarding** → paste →
 Your Voice documents. There's no automatic transcription, so no OpenAI key
 is needed.
 
-## 1. Lock down the CRM (Supabase, 2 min)
+## 1. Lock down the CRM ✅ done
 
-Client logins share the CRM's Supabase project. This makes the CRM
-team-only so a client can't see it.
+Client logins share the CRM's Supabase project, so the CRM is team-only and
+a client can't see it. Team-only RLS is live on `leads`, `deals`,
+`meeting_notes`, `team_members` and `time_entries` as of 2026-12-15
+(`supabase/crm/013_team_only_access.sql`).
 
-1. Supabase → **Table Editor → team_members**: check every person who uses
-   the CRM is listed with the exact email they sign in with (seeded: luke@,
-   tait@, elias@, matteo@, talon@fullylaunched.com). Anyone missing will see
-   an empty CRM until you add them.
-2. Supabase → **SQL Editor**: paste and run
-   `supabase/crm/013_team_only_access.sql`.
-
-(Same file as migration 013 in the fully-launched-crm repo. It's committed
-locally there on branch `team-only-access` but couldn't be pushed: your
-GitHub account doesn't have write access to that repo. Ask your cofounder
-to add it, or just run it here.)
+Everyone who uses the CRM has to be in Supabase → **Table Editor →
+team_members** with the exact email they sign in with: Luke (admin), Tait
+(operator), and Elias, Matteo and Talon (team). Anyone missing sees an empty
+CRM until you add them.
 
 ## 2. Add the onboarding tables (Supabase, 1 min)
 
