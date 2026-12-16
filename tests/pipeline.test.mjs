@@ -94,7 +94,8 @@ card("Film 1").click(); await settle();
 chk("an Editing card adds the raw footage", modal().includes("Raw footage") && !!d().querySelector('.modal-backdrop a[href="https://drive.google.com/drive/folders/f1"]') && !modal().includes("Finished video"), modal());
 op.w.closeVideoModal(); await settle();
 card("Scheduling clip").click(); await settle();
-chk("a Ready to Review card adds the finished video", modal().includes("Finished video") && modal().includes("Review the video"), modal());
+chk("a Ready to Review card opens straight to the review player (Tait, 2026-12-16)", modal().includes("Edit review") && !modal().includes("Open full card"), modal());
+chk("cards show their title on the dark glass card", card("Scheduling clip").querySelector(".t").textContent.includes("Scheduling clip"));
 op.w.closeVideoModal(); await settle();
 
 chk("no page errors", !op.ui.errors.length, op.ui.errors);
