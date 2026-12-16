@@ -26,17 +26,24 @@
 .pipe-lbl-idea { background:#e4e6ea; color:#3b4250; } .pipe-lbl-scripting { background:#efe3cc; color:#6b5427; }
 .pipe-lbl-editing { background:#f7d9a8; color:#7a4a05; } .pipe-lbl-review { background:#f6bf7c; color:#6e3a00; }
 .pipe-lbl-post { background:#f3a35c; color:#5c2a00; } .pipe-lbl-posted { background:#ec8a4a; color:#fff; }
-.pipe-card { background:#fff; border:1px solid var(--border); border-radius:8px; padding:6px 8px; margin-bottom:5px; cursor:grab; position:relative; box-shadow:0 1px 2px rgba(4,16,31,.05); }
-.pipe-card:hover { border-color:var(--line-strong); }
+.pipe-card { --accent:#C4AB82; background:linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.05)); border:1px solid rgba(255,255,255,.12); border-left:3px solid var(--accent); border-radius:8px; padding:6px 8px 6px 9px; margin-bottom:5px; cursor:grab; position:relative; box-shadow:0 2px 8px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.08); -webkit-backdrop-filter:blur(12px) saturate(140%); backdrop-filter:blur(12px) saturate(140%); transition:border-color .15s, background .15s, transform .1s ease-out; }
+.pipe-card:hover { background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.08)); border-color:rgba(255,255,255,.24); border-left-color:var(--accent); }
+.pipe-card:active { transform:scale(.98); }
+.pipe-card:focus-visible { outline:2px solid #C4AB82; outline-offset:2px; }
+.pipe-col[data-col="idea"] .pipe-card { --accent:#b9bfca; } .pipe-col[data-col="scripting"] .pipe-card { --accent:#e6d2ab; }
+.pipe-col[data-col="editing"] .pipe-card { --accent:#f7d9a8; } .pipe-col[data-col="review"] .pipe-card { --accent:#f6bf7c; cursor:pointer; }
+.pipe-col[data-col="post"] .pipe-card { --accent:#f3a35c; } .pipe-col[data-col="posted"] .pipe-card { --accent:#ec8a4a; }
+@media (prefers-reduced-transparency: reduce) { .pipe-card { background:#0f1d30; -webkit-backdrop-filter:none; backdrop-filter:none; } }
+@media (prefers-reduced-motion: reduce) { .pipe-card:active { transform:none; } }
 .pipe-card.dragging { opacity:.45; }
-.pipe-card .t { font-size:0.78rem; font-weight:500; line-height:1.25; color:var(--ink); padding-right:30px; }
+.pipe-card .t { font-size:0.78rem; font-weight:600; line-height:1.25; color:#fff; padding-right:30px; }
 .pipe-card .tags { display:flex; gap:5px; flex-wrap:wrap; margin-top:4px; align-items:center; }
-.pipe-tag { font-size:0.64rem; color:var(--sub); white-space:nowrap; }
-.pipe-tag.age { background:rgba(47,133,90,.12); color:#2f855a; font-weight:600; padding:1px 7px; border-radius:5px; }
-.pipe-tag.age.old { background:rgba(4,16,31,.06); color:var(--sub); }
-.pipe-tag.ok { color:#2f855a; font-weight:600; }
-.pipe-tag.late { color:#d93636; font-weight:600; }
-.pipe-tag.kind { border:1px solid var(--border); border-radius:5px; padding:0 6px; }
+.pipe-tag { font-size:0.64rem; color:rgba(255,255,255,.66); white-space:nowrap; }
+.pipe-tag.age { background:rgba(72,187,120,.16); color:#7fd6a3; font-weight:600; padding:1px 7px; border-radius:5px; }
+.pipe-tag.age.old { background:rgba(255,255,255,.08); color:rgba(255,255,255,.6); }
+.pipe-tag.ok { color:#7fd6a3; font-weight:600; }
+.pipe-tag.late { color:#ff8a8a; font-weight:600; }
+.pipe-tag.kind { border:1px solid rgba(255,255,255,.2); border-radius:5px; padding:0 6px; }
 .pipe-card .mv { position:absolute; top:4px; right:4px; display:flex; gap:2px; opacity:0; transition:opacity .1s; }
 .pipe-card:hover .mv, .pipe-card:focus-within .mv { opacity:1; }
 .pipe-card .mv button { font-size:0.7rem; padding:0 5px; line-height:1.2; }
@@ -2727,6 +2734,9 @@ function wirePipeline(board) {
 // and nothing else. Idea name, hooks, outline, script while it's being
 // made; the raw footage from Editing on; the finished video after that.
 function pipeOpen(kind, id) {
+  // Tait, 2026-12-16: a card in Ready to Review opens straight to the video to review.
+  const rv = kind === "video" && findVideo(id);
+  if (rv && rv.video.status === "in_review" && !isLinkedInPost(rv.video)) { operatorReview(id); return; }
   if (kind === "video" || kind === "idea") openPipeCard(kind, id);
   else if (kind === "carousel") openCarousel(id);
 }
