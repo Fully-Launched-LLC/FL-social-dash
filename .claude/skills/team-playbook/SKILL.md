@@ -39,6 +39,8 @@ voice memos and sends notifications).
 | editing, motion, sound, colour | Content Editor, Motion Designer, Sound Designer, Color Grader, Art Director | their playbooks + `editor/` |
 | reviewing an edit | Content Reviewer | `team/content-reviewer/checklist.md` |
 | captions, cover, posting prep | Content Poster | |
+| copy one animation/motion graphic exactly | Motion Designer | `/reanimate` (measured match), render with HyperFrames, save to `graphics/INDEX.md` |
+| "what have we learned", lessons to approve, after a delivery | Team Lead | `content-growth` |
 
 Every script also follows `team/viral-structure.md` (teaching) or Tait's
 5-part story (`team/storytelling-methods.md`), `library/retention/tension-loops.md`
@@ -57,3 +59,8 @@ When Tait gives feedback or a new rule, write it into every role it applies
 to (`team/<role>/rules.md`, his words as the why) and add a line to
 `team/TRAINING-LOG.md`. That's how the training keeps growing without
 the agents.
+
+Lessons the team notices on its own (not from Tait directly) go through
+`content-growth`: logged with proof, queued in `team/learning/LESSONS-QUEUE.md`,
+and trained only after Tait says yes. Which tool does which job:
+`team/CONTENT-SYSTEM.md`.

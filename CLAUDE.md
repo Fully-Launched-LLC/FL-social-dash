@@ -783,6 +783,13 @@ role itself, on request, from the agents' training in `team/` (private).
 Start any content job with the `team-playbook` skill: it maps the request to
 the trained role, its rules, and the skill to run.
 
+The team grows through `content-growth` (Tait, 2026-12-16): each project's
+decisions are logged, repeated fixes and Tait's notes become lessons with
+proof, queued in `team/learning/LESSONS-QUEUE.md` (private), and trained
+only after Tait approves. `/reanimate` (installed per Mac, needs Bun) copies
+one animation from a reference and measures the copy against it; the
+private map of which tool does which job is `team/CONTENT-SYSTEM.md`.
+
 ## Personal brands (migration 041)
 
 Tait, 2026-11-05. `social_clients.personal_brand` (on for Matteo Warren,
