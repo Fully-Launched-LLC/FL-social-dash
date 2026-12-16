@@ -19,6 +19,8 @@ await db.exec(`
 // Luke: 15 cards to film, 1 clip uploaded, nothing edited → 0 days, Needs filming.
 for (let n = 1; n <= 15; n++) await db.query(`insert into social_videos (client_id,title,status,filmed_by,post_date) values ($1,$2,'to_film','client',current_date + $3::int)`, [LUKE, `Film ${n}`, n + 3]);
 await db.query(`insert into social_videos (client_id,title,status,filmed_by,post_date) values ($1,'Scheduling clip','ready_to_edit','client',current_date + 13)`, [LUKE]);
+await db.query(`update social_videos set hook_options='["first hook","second hook"]', outline='step one', body='the script' where title='Film 3'`);
+await db.query(`update social_videos set editor_brief='{"rawFootageUrl":"https://drive.google.com/drive/folders/f1"}' where title='Film 1'`);
 await db.query(`insert into social_videos (client_id,title,status,content_type,platform) values ($1,'LinkedIn note','script_review','linkedin_post','{linkedin}')`, [LUKE]);
 await db.query(`insert into social_ideas (client_id,title,source,status) values ($1,'Bank idea','tait','new')`, [LUKE]);
 // Busy: 3 a week, 6 edited → 14 days; 1 idea → Needs more ideas.
@@ -84,7 +86,17 @@ d().querySelector('[data-pt="all"]').click(); await settle();
 // Clicking a card opens it.
 card("Film 3").click(); await settle();
 chk("clicking a card opens the video", !!d().querySelector(".modal-backdrop") && text(d().querySelector(".modal-backdrop")).includes("Film 3"));
-chk("old desk lists kept under Waiting on you", !!d().querySelector("#pipeWaiting #deskTiles"));
+chk("the page is just the board: the old desk lists are hidden", d().getElementById("pipeWaiting").hidden && !d().querySelector("#view-desk details"));
+const modal = () => text(d().querySelector(".modal-backdrop"));
+chk("a To film card shows its hooks, outline and script, no footage yet", modal().includes("Hooks") && modal().includes("first hook") && modal().includes("Outline") && modal().includes("step one") && !modal().includes("Raw footage") && !modal().includes("Finished video"), modal());
+op.w.closeVideoModal(); await settle();
+card("Film 1").click(); await settle();
+chk("an Editing card adds the raw footage", modal().includes("Raw footage") && !!d().querySelector('.modal-backdrop a[href="https://drive.google.com/drive/folders/f1"]') && !modal().includes("Finished video"), modal());
+op.w.closeVideoModal(); await settle();
+card("Scheduling clip").click(); await settle();
+chk("a Ready to Review card adds the finished video", modal().includes("Finished video") && modal().includes("Review the video"), modal());
+op.w.closeVideoModal(); await settle();
+
 chk("no page errors", !op.ui.errors.length, op.ui.errors);
 
 console.log(`${counts.pass} passed, ${counts.fail} failed`);
