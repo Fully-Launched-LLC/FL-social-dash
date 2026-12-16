@@ -22,7 +22,7 @@
   <div class="nav-item active" data-view="videos">To Do</div>
   <div class="nav-item" data-view="calendar">Content Calendar</div>
   <div class="nav-item" data-view="ideas" id="ideasNav" style="display:none">Idea Drop</div>
-  <div class="nav-item" data-view="moodboard">Moodboard</div>
+  <div class="nav-item" data-view="moodboard" id="moodNav">Moodboard</div>
   <div class="nav-item" data-view="documents" id="docsNav" style="display:none">Documents</div>
 </nav>
 
@@ -1101,7 +1101,9 @@ async function startApp(user, access) {
     return;
   }
   renderOnboardBanner();
-  renderMoodBoard(document.getElementById("portalMood"), { clientId: CLIENT.id, clientName: CLIENT.name, role: IS_OPERATOR ? "operator" : "client" });
+  // Hide the Moodboard tab (045; Tait, 2026-12-15, for Evercoat Painting).
+  if (CLIENT.hide_moodboard) document.getElementById("moodNav").remove();
+  else renderMoodBoard(document.getElementById("portalMood"), { clientId: CLIENT.id, clientName: CLIENT.name, role: IS_OPERATOR ? "operator" : "client" });
 
   // Personal brands (041): the Idea Drop, where they drop a video.
   if (CLIENT.personal_brand) {
