@@ -1153,11 +1153,26 @@ The edit is due {v.get('due_to_edit') or 'soon'} (7 days before the post date)."
     return give_task("Content Editor", f"{c['name']}: {what}: {v.get('title')}", desc)
 
 
+def caption_draft(editor_brief, caption=None, caption2=None, caption3=None, on_screen=None, cover=None):
+    """editor_brief with a fresh captionDraft: up to 3 caption ideas (Tait,
+    2026-12-17: the client's Ready to Post shows 3 to pick from, each with
+    Copy), the best first, duplicates dropped. Raises ValueError on an em dash."""
+    eb = dict(editor_brief or {})
+    eb["captionDraft"] = {k: x for k, x in (("caption", caption), ("onScreenCaption", on_screen), ("cover", cover)) if x}
+    ideas = []
+    for x in (caption, caption2, caption3):
+        x = (x or "").strip()
+        if x and x not in ideas: ideas.append(x)
+    if any("\u2014" in x for x in ideas): raise ValueError("No em dashes in captions.")
+    if ideas: eb["captionDraft"]["captions"] = ideas
+    return eb
+
+
 def ask_for_captions(sb, c, v):
     desc = f"""Draft the posting copy for **{c['name']}: {v.get('title')}** (card `{v['id']}`), now on Tait's desk to review.
 Read `{bridge_cmd()} card get --id {v['id']}` and the client's identity (`{bridge_cmd()} doc get --client {c['slug']} --kind identity`). Following your rules (short hook caption, their CTA, Kallaway-style packaging):
-`{bridge_cmd()} captions put --id {v['id']} --caption "<caption idea 1, the best>" --caption2 "<caption idea 2, a different angle>" --on-screen "<on-screen caption>" --cover "<cover idea: frame + text>"`
-Tait sees the two caption ideas above his caption box when he approves, and writes his own from them."""
+`{bridge_cmd()} captions put --id {v['id']} --caption "<caption idea 1, the best>" --caption2 "<caption idea 2, a different angle>" --caption3 "<caption idea 3, another angle>" --on-screen "<on-screen caption>" --cover "<cover idea: frame + text>"`
+Always 3 caption ideas: Tait sees them above his caption box when he approves, and a client who posts their own videos picks one of the 3 on Ready to Post."""
     return give_task("Content Poster", f"{c['name']}: captions for {v.get('title')}", desc)
 
 
@@ -2146,7 +2161,7 @@ def main(argv=None):
     rf.add_argument("--today", help="--dry: pretend it's this day (YYYY-MM-DD), e.g. a Monday")
     vd = sub.add_parser("video"); vd.add_argument("action", choices=["deliver"]); vd.add_argument("--id", required=True); vd.add_argument("--file", required=True)
     cp = sub.add_parser("captions"); cp.add_argument("action", choices=["put"]); cp.add_argument("--id", required=True)
-    cp.add_argument("--caption"); cp.add_argument("--caption2"); cp.add_argument("--on-screen"); cp.add_argument("--cover")
+    cp.add_argument("--caption"); cp.add_argument("--caption2"); cp.add_argument("--caption3"); cp.add_argument("--on-screen"); cp.add_argument("--cover")
     fw = sub.add_parser("footage"); fw.add_argument("action", choices=["where"]); fw.add_argument("--id", required=True)
     cd = sub.add_parser("card"); cd.add_argument("action", choices=["get", "put", "ready"]); cd.add_argument("--id", required=True)
     # A month of content cards at once (Tait, 2026-11-04): videos and
@@ -2384,14 +2399,12 @@ def main(argv=None):
         print(f"v{n} of {v['title']} is on Tait's desk (Videos to review).")
     elif a.cmd == "captions":
         v = sb.select("social_videos", f"select=editor_brief&id=eq.{a.id}")[0]
-        eb = dict(v.get("editor_brief") or {})
-        eb["captionDraft"] = {k: x for k, x in (("caption", a.caption), ("onScreenCaption", a.on_screen), ("cover", a.cover)) if x}
-        # Two caption ideas shown above Tait's caption box (Tait, 2026-12-15).
-        ideas = [x.strip() for x in (a.caption, a.caption2) if x and x.strip()]
-        if any("\u2014" in x for x in ideas): sys.exit("No em dashes in captions.")
-        if ideas: eb["captionDraft"]["captions"] = ideas
+        try: eb = caption_draft(v.get("editor_brief"), a.caption, a.caption2, a.caption3, a.on_screen, a.cover)
+        except ValueError as e: sys.exit(str(e))
+        n = len(eb["captionDraft"].get("captions", []))
         sb.update("social_videos", {"id": a.id}, {"editor_brief": eb})
-        print("Saved the caption draft for Tait.")
+        print(f"Saved the caption draft for Tait ({n} caption idea{'s' if n != 1 else ''}).")
+        if n < 3: print("Tip: businesses get 3 caption ideas on Ready to Post; add --caption2 and --caption3.")
     elif a.cmd == "footage":
         v = sb.select("social_videos", f"select=client_id,editor_brief&id=eq.{a.id}")[0]
         st = load_state()

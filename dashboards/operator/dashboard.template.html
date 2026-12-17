@@ -1670,6 +1670,17 @@ function brandFilesByKind(files, fileLinks) {
     .filter(([, list]) => list.length);
   return groups.map(([label, list]) => `${label ? `<div class="meta" style="margin-top:6px"><b>${escapeHtml(label)} (${list.length})</b></div>` : ""}${fileLinks(list)}`).join("");
 }
+// Their Inspiration / Your style (brand.style). From round 2 (2026-12-17)
+// a business client's spots come as items: [{ link, note }] and their own
+// words in notes; older ones (and personal brands) have links + notes.
+function styleHtml(st) {
+  if (st.build_for_me) return "They asked us to build their style for them.";
+  const link = l => /^https?:/i.test(l) ? `<a href="${escapeHtml(l)}" target="_blank" rel="noopener">${escapeHtml(l)}</a>` : escapeHtml(l);
+  const items = Array.isArray(st.items) && st.items.length ? st.items : (st.links || []).map(l => ({ link: l, note: "" }));
+  const rows = items.map(x => `<div style="margin-bottom:6px">${x.link ? link(x.link) : ""}${x.note ? `<div class="meta">${x.link ? "What they like about it: " : ""}${escapeHtml(x.note)}</div>` : ""}</div>`).join("");
+  const words = st.notes ? `<div class="meta" style="margin-top:6px">${Array.isArray(st.items) ? "In their words" : "What they like"}: ${escapeHtml(st.notes)}</div>` : "";
+  return rows + words || "Nothing added.";
+}
 async function openOnboarding(clientId) {
   const c = CLIENT_BY_ID[clientId];
   if (!c) return;
@@ -1703,7 +1714,7 @@ async function openOnboarding(clientId) {
     <h2>${escapeHtml(c.name)}: onboarding</h2>
     <div class="modal-meta">${escapeHtml(s.label)}${ob.invited_email ? " · invited " + escapeHtml(ob.invited_email) : ""}</div>
     ${b.voice ? `<div class="modal-field"><b>Their voice</b><div>${b.linkedin_url ? `LinkedIn: <a href="${escapeHtml(b.linkedin_url)}" target="_blank" rel="noopener">${escapeHtml(b.linkedin_url)}</a>${b.linkedin_ok ? " (they said: grab my voice from there)" : ""}<br>` : ""}${brandFiles.length ? `Voice documents (${brandFiles.length}):<br>${fileLinks(brandFiles)}` : "No documents: use their LinkedIn."}</div></div>` : ""}
-    ${b.style ? `<div class="modal-field"><b>${b.voice ? "Their style" : "Inspiration"}</b><div>${b.style.build_for_me ? "They asked us to build their style for them." : (b.style.links || []).map(l => /^https?:/i.test(l) ? `<a href="${escapeHtml(l)}" target="_blank" rel="noopener">${escapeHtml(l)}</a>` : escapeHtml(l)).join("<br>")}${b.style.notes ? `<div class="meta" style="margin-top:6px">What they like: ${escapeHtml(b.style.notes)}</div>` : ""}</div></div>` : ""}
+    ${b.style ? `<div class="modal-field"><b>${b.voice ? "Their style" : "Inspiration"}</b><div>${styleHtml(b.style)}</div></div>` : ""}
     ${!b.voice && Object.keys(b).length ? modalField("Brand", [b.files === "create_for_me" ? "No brand files yet: they asked us to create them" : b.files === "none" ? "They don't have any brand files" : b.files === "uploaded" && !brandFiles.length ? "Brand files: uploaded to their Important Documents folder" : "", b.fonts && "Fonts: " + b.fonts, (b.colors || []).length && "Colors: " + b.colors.join(", "), b.aesthetic && "Look and feel: " + b.aesthetic, b.links && "Looks they love: " + b.links].filter(Boolean).join("\n")) : ""}
     ${!b.voice && brandFiles.length ? `<div class="modal-field"><b>Brand files (${brandFiles.length})</b><div>${brandFilesByKind(brandFiles, fileLinks)}</div></div>` : ""}
     ${!b.voice && b.socials && Object.keys(b.socials).length ? `<div class="modal-field"><b>Social media</b><div>${BRAND_SOCIALS.filter(([k]) => b.socials[k]).map(([k, label]) => `${label}: ${/^https?:\/\//i.test(b.socials[k]) ? `<a href="${escapeHtml(b.socials[k])}" target="_blank" rel="noopener">${escapeHtml(b.socials[k])}</a>` : escapeHtml(b.socials[k])}`).join("<br>")}</div></div>` : ""}

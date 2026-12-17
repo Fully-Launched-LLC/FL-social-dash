@@ -97,7 +97,16 @@ Christmas skipped). For a first week, take just that week's slots.
 *B-roll* (`kind: broll`):
 - `broll_shots`: **5 to 7** lines, each one short clip anyone can film on a
   phone, in filming order: "Close-up: your hands cutting a bar (5 sec)".
-  Simple. No drone, no gimbal moves, no lighting setups.
+  Simple. No drone, no gimbal moves, no lighting setups. **Keep each line
+  short** (one action, under about 8 words plus the seconds).
+- **Same clip, same words.** The client's To Film tab opens B-roll with
+  "This month's B-roll", one tick list of every clip and photo on the
+  month's cards, grouped by `filming_group` (else "In your workshop" for
+  B-roll, "At the market" for events; photos under "Photos to take"). A
+  clip that shows up on several cards merges into one line only when it's
+  worded the same (case, punctuation and "(5 sec)" are ignored). So when
+  two videos need the same clip ("Your hands stirring the pot"), copy the
+  exact line onto both cards; don't write it two ways.
 - `script`: the **text on screen**, 1 to 4 short lines in their voice.
 - `hook`: the first on-screen line.
 - `example_url`: **find one** (an example video they can copy the look
@@ -112,6 +121,9 @@ Christmas skipped). For a first week, take just that week's slots.
   `"Shoot: close-up of the soap drying rack"` (a photo they still need).
 - `caption`: in their voice, ending with one simple local ask (visit,
   order, message).
+- Videos get their captions later, when the edit is delivered: always **3
+  caption ideas** (`bridge.py captions put --caption --caption2
+  --caption3`), because the client picks one of the 3 on Ready to Post.
 - Any `Shoot:` photo goes on a `photos` card (below) due 10 days before
   the carousel posts. Use onboarding photos first so the owner has less to
   shoot.
@@ -129,7 +141,8 @@ are usually one sitting at one spot; B-roll during a normal work day.
 **5. Write the file** `clients/<slug>/team-room/YYYY-MM-cards.json`
 (team-room is private). Check: no em dashes (`grep -c '—'` = 0), no
 invented facts, every talking head has a question, every B-roll has 5 to 7
-clips and an example, every carousel slide names its photo.
+short clips and an example, the same clip is worded the same on every card,
+every carousel slide names its photo.
 
 **6. Add it.** `python3 bridge/bridge.py cards add --client <slug> --file
 clients/<slug>/team-room/YYYY-MM-cards.json`. It checks everything before

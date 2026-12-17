@@ -71,20 +71,20 @@ chk("Start is recorded and opens Your brand", !!(await row()).started_at && cur(
 const bt = () => $("#stepBody").textContent;
 chk("brand: footage part with the Drive link box and its two notes", !!$("#driveLink") && bt().includes("Please upload all of your footage to a Google Drive folder and drop the link for the folder here.") && bt().includes('Set the folder to "Anyone with the link can view" so we can open it.'));
 chk("brand: or upload footage here, files or whole folders", bt().includes("Prefer to send it straight to us? Upload it here") && !!$('#stepBody .dropzone[data-zone="footage"] [data-pick-folder]') && !!$('#stepBody .dropzone[data-zone="footage"] [data-choose]'));
-chk("brand: 'Upload any documents you have related to your brand', one drop spot per kind", bt().includes("Upload any documents you have related to your brand")
-  && ["logos", "product_photos", "brand_info", "fonts", "colors"].every(k => !!$(`#stepBody .dropzone[data-zone="brand_${k}"]`))
-  && ["Logos", "Product photos", "Information about your brand", "Fonts", "Colors"].every(l => bt().includes(l)));
+chk("brand: one big drop box for brand files, with what to drop in above it (round 2)", bt().includes("Drop in anything about your brand: logos, product photos, information about your brand, fonts and colors.")
+  && w.d.querySelectorAll("#stepBody .dropzone").length === 2 && !!$('#stepBody .dropzone[data-zone="brand"]') && !w.d.querySelector('#stepBody .dropzone[data-zone^="brand_"]')
+  && $('#stepBody .dropzone[data-zone="brand"] [data-choose]').textContent === "Upload files" && $('#stepBody .dropzone[data-zone="brand"]').textContent.includes("Drag and drop"));
 chk("brand: Instagram, Facebook and TikTok boxes", ["instagram", "facebook", "tiktok"].every(k => !!$("#so_" + k)));
 chk("brand: continue is off until something is added; 'I don't have any of these' is on", nextBtn().disabled && nextBtn().textContent === "Continue" && $("#stepBody [data-none]").textContent === "I don't have any of these" && !$("#stepBody [data-none]").disabled);
 chk("brand: no em dashes in what the client reads", !/—/.test(bt()));
-w.w.eval(`handleFiles("brand_logos", [{ file: new File(["logo-bytes"], "Our Logo.png", { type: "image/png" }), rel: "Our Logo.png" }], () => render())`); await settle();
-w.w.eval(`handleFiles("brand_brand_info", [{ file: new File(["guide"], "brand guide.pdf", { type: "application/pdf" }), rel: "brand guide.pdf" }], () => render())`); await settle();
+w.w.eval(`handleFiles("brand", [{ file: new File(["logo-bytes"], "Our Logo.png", { type: "image/png" }), rel: "Our Logo.png" }], () => render())`); await settle();
+w.w.eval(`handleFiles("brand", [{ file: new File(["guide"], "brand guide.pdf", { type: "application/pdf" }), rel: "brand guide.pdf" }], () => render())`); await settle();
 const ups = w.ui.log.filter(l => l.upload);
 let r;
-chk("brand files upload to the onboarding bucket, under brand/<kind>/", ups.length === 2 && ups.every(u => u.upload.bucket === "onboarding") && ups.some(u => u.upload.path.startsWith(NC + "/brand/logos/") && u.upload.path.endsWith("Our_Logo.png")) && ups.some(u => u.upload.path.startsWith(NC + "/brand/brand_info/")), ups.map(u => u.upload.path));
+chk("brand files upload to the onboarding bucket, under brand/", ups.length === 2 && ups.every(u => u.upload.bucket === "onboarding" && /^[^/]+\/brand\/\d+-/.test(u.upload.path)) && ups.some(u => u.upload.path.startsWith(NC + "/brand/") && u.upload.path.endsWith("Our_Logo.png")), ups.map(u => u.upload.path));
 r = await row();
-chk("each upload is listed under its spot with a tick, and saved as it lands with its kind", $('[data-list="brand_logos"]').textContent.includes("✓ Our Logo.png") && $('[data-list="brand_brand_info"]').textContent.includes("✓ brand guide.pdf")
-  && r.brand.uploads.length === 2 && r.brand.uploads.some(f => f.kind === "logos") && r.brand.uploads.some(f => f.kind === "brand_info"), r.brand);
+chk("each upload is listed under the box with a tick, and saved as it lands", $('[data-list="brand"]').textContent.includes("✓ Our Logo.png") && $('[data-list="brand"]').textContent.includes("✓ brand guide.pdf")
+  && r.brand.uploads.length === 2 && r.brand.uploads.every(f => !f.kind), r.brand);
 chk("brand: continue turns on once something's added, and the 'none' button turns off", !nextBtn().disabled && $("#stepBody [data-none]").disabled);
 w.ui.log.length = 0;
 w.w.eval(`handleFiles("footage", [{ file: new File(["video-bytes"], "clip1.mov", { type: "video/quicktime" }), rel: "Shoot 1/clip1.mov" }], () => render())`); await settle();
@@ -95,18 +95,33 @@ chk("footage files are saved as they land", r.footage.files.length === 1 && !r.f
 $("#driveLink").value = "https://drive.google.com/drive/folders/abc"; $("#driveLink").dispatchEvent(new w.w.Event("input"));
 $("#so_instagram").value = "@newco"; $("#so_instagram").dispatchEvent(new w.w.Event("input"));
 // Another upload re-draws the page: what they typed stays.
-w.w.eval(`handleFiles("brand_fonts", [{ file: new File(["f"], "Brand.otf", { type: "font/otf" }), rel: "Brand.otf" }], () => render())`); await settle();
+w.w.eval(`handleFiles("brand", [{ file: new File(["f"], "Brand.otf", { type: "font/otf" }), rel: "Brand.otf" }], () => render())`); await settle();
 chk("typing survives an upload landing", $("#driveLink").value === "https://drive.google.com/drive/folders/abc" && $("#so_instagram").value === "@newco");
 nextBtn().click(); await settle();
 r = await row();
-chk("continue saves brand files (with kinds), socials, the Drive link and the footage", r.brand.done === true && r.brand.files === "uploaded" && r.brand.uploads.length === 3 && r.brand.socials.instagram === "@newco" && !r.brand.socials.facebook
+chk("continue saves brand files, socials, the Drive link and the footage", r.brand.done === true && r.brand.files === "uploaded" && r.brand.uploads.length === 3 && r.brand.socials.instagram === "@newco" && !r.brand.socials.facebook
   && r.footage.drive_link === "https://drive.google.com/drive/folders/abc" && r.footage.files.length === 1 && !!r.footage_done_at && !r.completed_at && cur() === "questions", [r.brand, r.footage]);
-chk("questions: an eye-catching note box with how to answer", !!$("#stepBody .ob-note") && $("#stepBody .ob-note").textContent.includes("Read the questions, then answer them in one voice memo at the bottom of this page.")
+chk("questions: an eye-catching note box: start with the voice memo below", !!$("#stepBody .ob-note") && $("#stepBody .ob-note").textContent.includes("Start with the voice memo below: tap Record, then scroll through the questions and answer them.")
+  && !/bottom/i.test($("#stepBody").textContent)
   && $("#stepBody .ob-note").textContent.includes("Talk the way you'd explain it to a friend.") && $("#stepBody .ob-note").textContent.includes("Don't feel the need to answer all the questions, but the more information, the better."));
 chk("the questions are all there on one page", w.d.querySelectorAll("#stepBody .qitem").length === 30 && $("#stepBody").textContent.includes("What just happened in their life or business right before they found you"));
 chk("story prompts are marked, with the 'name it, tell it on camera' note", w.d.querySelectorAll("#stepBody .qitem.story").length === 6 && $("#stepBody").textContent.includes("we'll ask you on camera"));
 chk("the voice memo is on the same page, no texting a number", !!$("#stepBody [data-memo]") && !$("#stepBody").textContent.includes("980-312-1255") && !w.d.querySelector('[data-step="memo"]'));
+chk("the voice memo box is at the top, right under the note, before the questions", (() => { const kids = [...w.d.querySelectorAll("#stepBody section > *")]; const note = kids.indexOf($("#stepBody .ob-note")), memoAt = kids.indexOf($("#stepBody .memo-card")), qs = kids.findIndex(k => k.querySelector && k.querySelector(".qitem")); return note >= 0 && memoAt === note + 1 && qs > memoAt; })());
 chk("no recorder in this browser: upload a recording instead", !$("#stepBody [data-rec]") && !!$("#stepBody [data-memo-pick]"));
+chk("the recording bar is hidden when not recording", $("#recBar").classList.contains("hidden"));
+// A browser that can record (a stand-in microphone): the bar stays on screen while recording (R2-7).
+w.w.eval(`
+  window.MediaRecorder = class { constructor(s) { this.state = "inactive"; this.mimeType = "audio/webm"; } static isTypeSupported() { return false; }
+    start() { this.state = "recording"; } stop() { this.state = "inactive"; this.ondataavailable && this.ondataavailable({ data: new Blob(["x"]) }); this.onstop && this.onstop(); } };
+  if (!URL.createObjectURL) URL.createObjectURL = () => "blob:memo";
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } });
+  render();`);
+$("#stepBody [data-rec]").click(); await settle();
+chk("recording: a bar stays on screen with the time and Stop", !$("#recBar").classList.contains("hidden") && /Recording\s*0:0\d/.test($("#recBar").textContent) && $("#recBarStop").textContent === "Stop");
+$("#recBarStop").click(); await settle();
+chk("Stop on the bar stops the recording and hides the bar", $("#recBar").classList.contains("hidden") && !!$("#stepBody [data-memo-save]"));
+$("#stepBody [data-redo]").click(); await settle();
 chk("questions: continue is off until the voice memo is saved", nextBtn().disabled && nextBtn().textContent === "Continue");
 w.ui.log.length = 0;
 w.w.eval(`saveMemoFile(new File(["audio-bytes"], "My memo.m4a", { type: "audio/mp4" }), () => render())`); await settle();
@@ -115,14 +130,30 @@ const memoUp = w.ui.log.find(l => l.upload);
 chk("the voice memo uploads to NewCo's voice-memo folder and is recorded", memoUp && memoUp.upload.path.startsWith(NC + "/voice-memo/") && memoUp.upload.path.endsWith(".m4a") && r.voice_memo_path === memoUp.upload.path && !!r.voice_memo_uploaded_at, memoUp);
 chk("saved shows on the page, and continue turns on", /Your voice memo is saved/.test($("#stepBody").textContent) && !nextBtn().disabled);
 nextBtn().click(); await settle();
-chk("then Inspiration: 1 to 3 videos or accounts", cur() === "style" && $("#stepBody h1").textContent === "Inspiration" && $("#stepBody").textContent.includes("Paste 1 to 3 videos or accounts whose style you like.") && !!$("#styleLinks"));
-chk("…with 'I don't have any inspiration. Build it for me.' and the finish button", $("#stepBody [data-none]").textContent === "I don't have any inspiration. Build it for me." && nextBtn().textContent === "I'm done, take me to my portal" && nextBtn().disabled);
-$("#styleLinks").value = "https://www.instagram.com/reel/abc\n@soapmaker"; $("#styleLinks").dispatchEvent(new w.w.Event("input"));
+const spots = () => w.d.querySelectorAll("#stepBody .insp-spot");
+const typeIn = (el, v) => { el.value = v; el.dispatchEvent(new w.w.Event("input")); };
+chk("then Inspiration: 3 spots, each a link box and a 'What do you like about it?' box (round 2)", cur() === "style" && $("#stepBody h1").textContent === "Inspiration" && spots().length === 3
+  && [...spots()].every(sp => sp.querySelector("[data-insp-link]").placeholder === "Paste a link to a video or account you like" && sp.textContent.includes("What do you like about it?")) && !$("#styleLinks"));
+chk("…'+ Add another', 'Or just tell us what you like', Build it for me and the finish button", $("#stepBody [data-insp-add]").textContent === "+ Add another" && $("#stepBody").textContent.includes("Or just tell us what you like")
+  && $("#inspWords").placeholder === "Calm videos with soft music, close-ups of hands working."
+  && $("#stepBody [data-none]").textContent === "I don't have any inspiration. Build it for me." && nextBtn().textContent === "I'm done, take me to my portal" && nextBtn().disabled);
+chk("inspiration: no em dashes", !/—/.test($("#stepBody").textContent));
+typeIn($("#inspNote0"), "the close-ups");
+chk("a note alone doesn't turn finish on", nextBtn().disabled);
+typeIn($("#inspWords"), "Calm videos with soft music");
+chk("words alone turn finish on", !nextBtn().disabled);
+typeIn($("#inspWords"), "");
+typeIn($("#inspLink0"), "https://www.instagram.com/reel/abc");
 chk("finish turns on once a link is pasted", !nextBtn().disabled);
+$("#stepBody [data-insp-add]").click(); await settle();
+chk("+ Add another adds a 4th spot and keeps what they typed", spots().length === 4 && $("#inspLink0").value === "https://www.instagram.com/reel/abc" && $("#inspNote0").value === "the close-ups");
+typeIn($("#inspLink3"), "@soapmaker");
+typeIn($("#inspWords"), "Calm videos with soft music");
 w.ui.errors.length = 0;
 nextBtn().click(); await settle();
 r = await row();
-chk("finishing saves their inspiration (brand kept) and marks onboarding done", r.brand.style.done && !r.brand.style.build_for_me && r.brand.style.links.join("|") === "https://www.instagram.com/reel/abc|@soapmaker" && r.brand.socials.instagram === "@newco" && !!r.completed_at, r.brand);
+chk("finishing saves their inspiration (brand kept) and marks onboarding done", r.brand.style.done && !r.brand.style.build_for_me && r.brand.style.links.join("|") === "https://www.instagram.com/reel/abc|@soapmaker"
+  && r.brand.style.items.length === 2 && r.brand.style.items[0].note === "the close-ups" && r.brand.style.items[1].link === "@soapmaker" && r.brand.style.notes === "Calm videos with soft music" && r.brand.socials.instagram === "@newco" && !!r.completed_at, r.brand);
 chk("…then it heads to the portal (no page errors besides leaving the page)", w.ui.errors.some(e => /navigation/i.test(e)) && w.ui.errors.every(e => /navigation/i.test(e)), w.ui.errors);
 
 // The invite link from our own email: /welcome?token_hash=…&type=invite signs in on the page.
@@ -137,7 +168,7 @@ chk("an expired or used link says so on the sign-in screen", /expired or was alr
 w = await openPage("welcome.html", CL, "https://fl.test/welcome");
 chk("returning after finishing: all steps open, on the last step", w.d.querySelector("#stepBody section").dataset.current === "style" && Array.from(w.d.querySelectorAll("#steps button")).every(b => !b.disabled));
 w.d.querySelector('#steps [data-step="brand"]').click(); await settle();
-chk("…Your brand shows what they sent", w.d.getElementById("driveLink").value === "https://drive.google.com/drive/folders/abc" && w.d.getElementById("so_instagram").value === "@newco" && w.d.querySelector('[data-list="brand_logos"]').textContent.includes("Our Logo.png") && w.d.querySelector('[data-list="footage"]').textContent.includes("clip1.mov"));
+chk("…Your brand shows what they sent", w.d.getElementById("driveLink").value === "https://drive.google.com/drive/folders/abc" && w.d.getElementById("so_instagram").value === "@newco" && w.d.querySelector('[data-list="brand"]').textContent.includes("Our Logo.png") && w.d.querySelector('[data-list="footage"]').textContent.includes("clip1.mov"));
 
 // "I don't have any of these" moves on too (a client who hasn't started).
 await db.exec(`update social_client_onboarding set started_at=now(), password_set_at=now() where client_id='${OTHER}'`);
@@ -168,6 +199,8 @@ await db.exec(`insert into social_client_documents (client_id, title, url, posit
   ('${NC}','customer_data','NewCo: Customer Data','# NewCo: Customer Data\n## 1. Pains, verbatim\n1. "we never have time"\n*Founder, on time.*'),
   ('${NC}','your_voice','NewCo: Your Voice','# NewCo: Your Voice\n- **Pillar** [To confirm]')`);
 
+// A brand file from before round 2 (one drop spot per kind) still shows, grouped.
+await db.exec(`update social_client_onboarding set brand = jsonb_set(brand, '{uploads}', (brand->'uploads') || '[{"name":"Old Logo.png","size":5,"path":"${NC}/brand/logos/1-Old_Logo.png","kind":"logos"}]'::jsonb) where client_id='${NC}'`);
 // ── Operator: progress, what they sent, preview ──
 const op = await openPage("operator/dashboard.html", OP, "https://fl.test/operator/dashboard.html");
 const ncRow = Array.from(op.d.querySelectorAll("#allClientsList .row")).find(r => r.textContent.includes("NewCo"));
@@ -175,7 +208,7 @@ chk("Clients list shows onboarding progress, and only Open portal", ncRow.textCo
 ncRow.querySelector("b.video-card").click(); await settle();
 Array.from(op.d.querySelectorAll("#view-client button")).find(b => b.textContent === "Onboarding").click(); await settle();
 const box = op.d.getElementById("videoModalBox").textContent;
-chk("Onboarding view: brand files, voice memo player, footage and Drive link, transcript, preview", box.includes("Brand files (3)") && box.includes("Logos (1)") && box.includes("Information about their brand (1)") && box.includes("Fonts (1)") && box.includes("Social media") && box.includes("Instagram: @newco") && box.includes("Inspiration") && box.includes("@soapmaker") && !!op.d.querySelector('#videoModalBox a[href^="https://signed/' + NC + '/brand/"]') && !!op.d.querySelector('#videoModalBox audio[src^="https://signed/' + NC + '/voice-memo/"]') && box.includes("Download the voice memo") && box.includes("https://drive.google.com/drive/folders/abc") && box.includes("1 file uploaded") && !op.d.getElementById("obSendDocs")
+chk("Onboarding view: brand files, voice memo player, footage and Drive link, transcript, preview", box.includes("Brand files (4)") && box.includes("Logos (1)") && box.includes("Other brand files (3)") && box.includes("What they like about it: the close-ups") && box.includes("In their words: Calm videos with soft music") && box.includes("Social media") && box.includes("Instagram: @newco") && box.includes("Inspiration") && box.includes("@soapmaker") && !!op.d.querySelector('#videoModalBox a[href^="https://signed/' + NC + '/brand/"]') && !!op.d.querySelector('#videoModalBox audio[src^="https://signed/' + NC + '/voice-memo/"]') && box.includes("Download the voice memo") && box.includes("https://drive.google.com/drive/folders/abc") && box.includes("1 file uploaded") && !op.d.getElementById("obSendDocs")
   && op.d.getElementById("obTranscript").value === "we never have time" && !!op.d.querySelector('#videoModalBox a[href="/welcome?client=newco"]'), box.slice(0, 300));
 op.w.closeVideoModal();
 // Pasting a transcript and building: too short is caught, a real one goes to the document service.

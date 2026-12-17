@@ -4,8 +4,9 @@
 // list, photos, film when it happens; editor_brief.filmGroup splits a kind
 // by place) with progress; Ideas for every client (write an idea + the
 // video that inspired it; drop a video with a note); Ready to Post
-// (caption ideas, Use this caption, Mark posted); the client's
-// "Approve video".
+// (up to 3 caption ideas, each with Copy; Mark posted); the client's
+// "Approve video". Round 2 (2026-12-17): "Film at the best quality" tips on
+// To Film, the month's B-roll overview, and the Instagram quality setup.
 import { freshDb, makeHarness, checker } from "./harness.mjs";
 
 const db = await freshDb();
@@ -53,17 +54,32 @@ chk("grouped by kind, then place (filmGroup first, the usual place last); an old
   groups().join("|") === "talking_head@At the kitchen table:At the table|talking_head@At your desk:Why cold process,Old card, no kind|broll@At work:Cutting the loaf|photos@Anywhere:Product photos|event@On the day:Market day", groups());
 chk("each group says where", $('.film-group[data-place="At the kitchen table"] .film-where').textContent === "At the kitchen table" && $('.film-group[data-kind="broll"] .film-where').textContent === "At work");
 chk("progress: 3 of 9 filmed (filmed ones this month, plus the 6 left)", /3 of 9 filmed/.test($("#filmProgress").textContent) && /6 to go/.test($("#filmProgress").textContent), $("#filmProgress").textContent);
-const broll = $('.film-group[data-kind="broll"] .card');
+const broll = $('.film-group[data-kind="broll"] .card:not(.broll-overview)');
 chk("a B-roll card lists its clips, numbered, cleaned of their own numbers", [...broll.querySelectorAll(".shot-list li")].map(l => l.textContent).join("|") === "Pour the soap into the mould|Cut the loaf into bars|Stamp the logo|Wrap a bar|Line them on the shelf");
 chk("…says someone can film them and the words go on screen", /Have someone film you/.test(broll.textContent) && /Words on screen/.test(broll.textContent) && /Every bar is cut by hand/.test(broll.textContent));
 chk("…and has Upload footage + Video has been filmed on the card", !!broll.querySelector("[data-upload]") && [...broll.querySelectorAll("button")].some(b => b.textContent === "Video has been filmed"));
-const photos = $('.film-group[data-kind="photos"] .card');
+const photos = $('.film-group[data-kind="photos"] .card:not(.broll-overview)');
 chk("a photos card: its shot list from lines, Upload photos, Photos are uploaded", /Photos to take \(2\)/.test(photos.textContent) && /Upload photos/.test(photos.textContent) && [...photos.querySelectorAll("button")].some(b => b.textContent === "Photos are uploaded"));
-const ev = $('.film-group[data-kind="event"] .card');
+const ev = $('.film-group[data-kind="event"] .card:not(.broll-overview)');
 chk("an event card says the day to film it", /Film it on/.test(ev.querySelector(".film-when").textContent));
 const th = $('.film-group[data-place="At your desk"] .card');
 chk("a talking head shows the question and the hook", /What makes your soap different\?/.test(th.textContent) && /Most soap is detergent\./.test(th.textContent));
 chk("an example video shows on its card", !!$('.film-group[data-place="At the kitchen table"] a[href="https://www.instagram.com/reel/ex1"]'));
+// Film at the best quality (round 2).
+const tips = $("#filmTips details");
+chk("To Film starts with 'Film at the best quality', open, above the progress", tips && tips.open && /Film at the best quality/.test(tips.querySelector("summary").textContent)
+  && $("#filmTips").compareDocumentPosition($("#filmProgress")) & 4, tips && tips.outerHTML.slice(0, 120));
+chk("…4K for iPhone and Android, window light, no overhead lights, selfie camera, wipe the lens", ["Settings → Camera → Record Video → 4K at 30 fps", "Video size → UHD / 4K", "window to your left or right", "never behind you", "Turn off overhead lights", "selfie camera", "eye level", "Wipe the lens", "quiet spot"].every(x => tips.textContent.includes(x)));
+chk("…no em dashes", !/—/.test(tips.textContent));
+tips.open = false; tips.dispatchEvent(new p.w.Event("toggle"));
+p.w.renderToFilm();
+chk("closing it is remembered in this browser", !$("#filmTips details").open);
+// The month's B-roll overview: under the B-roll heading, before its cards.
+const bo = $('.film-group[data-kind="broll"] .broll-overview');
+chk("This month's B-roll: under the B-roll heading, before the cards", bo && /This month's B-roll: capture these whenever you're working/.test(bo.textContent) && bo.previousElementSibling.classList.contains("film-group-head") && bo.nextElementSibling.classList.contains("card") && !bo.nextElementSibling.classList.contains("broll-overview"));
+const boLines = () => [...bo.querySelectorAll(".bo-group")].map(g => g.querySelector(".bo-place").textContent + ": " + [...g.querySelectorAll(".bo-text")].map(t => t.textContent).join(", "));
+chk("…every clip from the B-roll cards, then the photos, grouped by place", boLines().join(" | ") === "In your workshop: Pour the soap into the mould, Cut the loaf into bars, Stamp the logo, Wrap a bar, Line them on the shelf | Photos to take: Bars on the shelf, Your hands wrapping one", boLines());
+chk("…each line says which video it's for", bo.querySelector(".bo-for").textContent === "For: Cutting the loaf" && [...bo.querySelectorAll(".bo-for")].pop().textContent === "For: Product photos");
 
 // ── To Review: "Approve video" ──
 $('.nav-item[data-view="review"]').click(); await settle();
@@ -81,12 +97,17 @@ chk("the counts follow: To Review 0, Ready to Post 2", $("#navReviewN").textCont
 $('.nav-item[data-view="post"]').click(); await settle();
 const postCard = t => $$("#listPost .post-card").find(c => c.textContent.includes(t));
 chk("in post-date order, with how to post and how to schedule", $$("#listPost .post-card [data-open]").map(b => b.textContent).join("|") === "Approved one|Finished one" && /How to post a video on Instagram/.test($("#howToPost").textContent) && /How to schedule a post/.test($("#howToPost").textContent));
+const how = $("#howToPost").textContent;
+chk("how to post: a one-time Upload at highest quality setup first", /Do this once: turn on "Upload at highest quality"/.test(how) && how.includes("Settings and activity") && how.includes("Data usage and media quality") && how.indexOf("Upload at highest quality") < how.indexOf("Tap Download"));
+chk("how to post: AirDrop, no email; pick one of the 3 captions", how.includes("Tap Download on the video below. On a computer, AirDrop it to your phone.") && !/email/i.test(how) && how.includes("Pick one of the 3 captions below, tap Copy, and paste it in."));
 const caps = () => [...postCard("Approved one").querySelectorAll(".cap-text")].map(c => c.textContent);
 chk("three caption ideas: Tait's caption first, then the AI's", caps().join("|") === "The caption Tait approved.|Idea one: handmade every week.|Idea two: smell the lavender.", caps());
-chk("the first one is picked to start; each has Use this caption and Copy", postCard("Approved one").querySelector(".cap-idea.chosen .cap-text").textContent === "The caption Tait approved." && postCard("Approved one").querySelectorAll("[data-use-cap]").length === 3 && postCard("Approved one").querySelectorAll("[data-copy-cap]").length === 3);
+chk("each has only a Copy button (no Use this caption, no text box)", postCard("Approved one").querySelectorAll("[data-use-cap]").length === 0 && postCard("Approved one").querySelectorAll(".cap-idea button").length === 3
+  && [...postCard("Approved one").querySelectorAll(".cap-idea button")].every(b => b.textContent === "Copy") && !postCard("Approved one").querySelector(".cap-ideas textarea, .cap-ideas input") && !/Use this caption/.test(postCard("Approved one").textContent));
+chk("no caption is picked until they copy one", !postCard("Approved one").querySelector(".cap-idea.chosen"));
 chk("Watch the video and Download", !!postCard("Approved one").querySelector("[data-watch]") && !!postCard("Approved one").querySelector("[data-download]"));
-postCard("Approved one").querySelector('[data-use-cap="2"]').click(); await settle();
-chk("Use this caption picks it", postCard("Approved one").querySelector(".cap-idea.chosen .cap-text").textContent === "Idea two: smell the lavender." && /Using this caption/.test(postCard("Approved one").querySelector(".cap-idea.chosen").textContent));
+postCard("Approved one").querySelector('[data-copy-cap="2"]').click(); await settle();
+chk("Copy copies it and marks it as the one they're using", postCard("Approved one").querySelector(".cap-idea.chosen .cap-text").textContent === "Idea two: smell the lavender.");
 postCard("Approved one").querySelector("[data-mark-posted]").click(); await settle();
 p.d.getElementById("cfYes").click(); await settle();
 const posted = await vid("Approved one");
@@ -143,6 +164,35 @@ await db.exec(`insert into social_videos (client_id,title,status,filmed_by,conce
 const r = await openPage("clients/portal.html", CL2, "https://fl.test/clients/new-co");
 chk("only a review waiting: opens on To Review", r.d.querySelector(".view.active").id === "view-review" && r.d.getElementById("navReviewN").textContent === "1");
 
+// ── The month's B-roll overview: duplicates merged, places, ticks (round 2) ──
+const CL3 = "00000000-0000-0000-0000-00000000000f", MK = "d44e6fc3-dfea-42dc-902c-54724441040f";
+await db.exec(`
+  insert into auth.users (id, email, email_confirmed_at) values ('${CL3}','mk@x.test',now());
+  insert into social_clients (id,name,slug,client_system,contact_name,contact_email,skip_onboarding,personal_brand) values ('${MK}','Market Co','market-co','self-serve','Mo','mk@x.test',true,false);
+  insert into social_client_users (id, client_id, email) values ('${CL3}','${MK}','mk@x.test');
+  insert into social_videos (client_id,title,status,filmed_by,concept_approved_at,post_date,due_to_film,editor_brief) values
+    ('${MK}','Wrapping day','to_film','client',now(),'${plus(20)}','${plus(10)}','{"kind":"broll","filmGroup":"At the kitchen table","brollShots":["Wrap a bar (5 sec)","Tie the ribbon"]}'),
+    ('${MK}','Gift boxes','to_film','client',now(),'${plus(21)}','${plus(11)}','{"kind":"broll","filmGroup":"At the kitchen table","brollShots":["wrap a bar!","Close the box"]}'),
+    ('${MK}','How we cut','to_film','client',now(),'${plus(22)}','${plus(12)}','{"kind":"broll","brollShots":["Cut the loaf"]}'),
+    ('${MK}','Far off','to_film','client',now(),'${plus(90)}','${plus(80)}','{"kind":"broll","brollShots":["A clip for much later"]}'),
+    ('${MK}','Saturday market','to_film','client',now(),null,'${plus(5)}','{"kind":"event","brollShots":["Setting up the stall"]}'),
+    ('${MK}','Photos for: Our story','to_film','client',now(),null,'${plus(6)}','{"kind":"photos","filmGroup":"At the kitchen table","brollShots":["Wrap a bar"]}');
+`);
+const m = await openPage("clients/portal.html", CL3, "https://fl.test/clients/market-co");
+const mbo = () => m.d.querySelector("#listToFilm .broll-overview");
+const mGroups = () => [...mbo().querySelectorAll(".bo-group")].map(g => g.querySelector(".bo-place").textContent + ": " + [...g.querySelectorAll(".bo-line")].map(l => l.querySelector(".bo-text").textContent + " [" + l.querySelector(".bo-for").textContent + "]").join(", "));
+chk("overview: the same clip on two cards is one line with both videos; filmGroup first, else In your workshop / At the market; photos last; cards to film after next month left out",
+  mGroups().join(" | ") === "At the kitchen table: Wrap a bar (5 sec) [For: Wrapping day, Gift boxes], Tie the ribbon [For: Wrapping day], Close the box [For: Gift boxes] | In your workshop: Cut the loaf [For: How we cut] | At the market: Setting up the stall [For: Saturday market] | Photos to take: Wrap a bar [For: Our story]", mGroups());
+chk("overview: sits in the first B-roll group, once", m.d.querySelectorAll("#listToFilm .broll-overview").length === 1 && mbo().closest(".film-group").dataset.kind === "broll");
+chk("…and the cards below are unchanged (each still lists its own clips)", [...m.d.querySelectorAll('#listToFilm .film-group[data-kind="broll"] .card .shot-list')].length === 4);
+chk("overview: 0 of 6 captured to start", /0 of 6 captured/.test(mbo().textContent));
+const tick = mbo().querySelector(".bo-line input");
+tick.checked = true; tick.dispatchEvent(new m.w.Event("change"));
+chk("ticking a line crosses it off and counts it", mbo().querySelector(".bo-line").classList.contains("done") && /1 of 6 captured/.test(mbo().textContent));
+m.w.renderToFilm();
+chk("ticks are kept in this browser (per client and line)", mbo().querySelector(".bo-line input").checked && /1 of 6 captured/.test(mbo().textContent) && Array.from({ length: m.w.localStorage.length }, (_, i) => m.w.localStorage.key(i)).some(k => k.startsWith("fl-broll-tick:" + MK + ":")));
+chk("overview: no em dashes", !/—/.test(mbo().textContent));
+
 // ── The operator sees the same tabs, plus Documents ──
 const op = await openPage("clients/portal.html", OP, "https://fl.test/clients/soap-shop");
 const onav = [...op.d.querySelectorAll(".nav-item")].filter(n => n.style.display !== "none").map(n => n.dataset.view);
@@ -165,6 +215,6 @@ chk("a file outside their own folder is refused", /isn't in your Ideas folder/.t
 chk("a client still can't add an idea as Tait, or starred", !!(await as(CL2, `insert into social_ideas (client_id,title,source) values ('${EMPTY}','x','tait')`)).error
   && !!(await as(CL2, `insert into social_ideas (client_id,title,source,starred) values ('${EMPTY}','x','client',true)`)).error);
 
-chk("no page errors", ![...p.ui.errors, ...e.ui.errors, ...r.ui.errors, ...op.ui.errors, ...p.ui.alerts].length, [p.ui.errors, e.ui.errors, r.ui.errors, op.ui.errors, p.ui.alerts]);
+chk("no page errors", ![...p.ui.errors, ...e.ui.errors, ...r.ui.errors, ...op.ui.errors, ...m.ui.errors, ...p.ui.alerts].length, [p.ui.errors, e.ui.errors, r.ui.errors, op.ui.errors, m.ui.errors, p.ui.alerts]);
 console.log(`${counts.pass} passed, ${counts.fail} failed`);
 process.exit(counts.fail ? 1 : 0);

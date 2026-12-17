@@ -14,11 +14,23 @@
 .wstep .ob-part label { font-size:14px; color:var(--ink); }
 html body.glass .welcome .wstep .ob-part label { color:rgba(255,255,255,.9); }
 .wstep .ob-or { font-size:14px; font-weight:600; margin:22px 0 10px; }
-.ob-kinds { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:12px; }
-.ob-kind .dropzone.dz-small { padding:16px 12px; margin-bottom:6px; }
-.ob-kind .dz-small .dz-title { font-size:15px; }
-.ob-kind .dz-small .dz-or { margin:4px 0 10px; font-size:12px; }
-.ob-kind .upload-row { padding:7px 9px; font-size:13px; }
+.ob-brand-drop .dropzone { padding:40px 18px; }
+/* Inspiration: one spot per video or account (Tait, 2026-12-17, round 2). */
+.insp-spot { padding:14px 16px; margin-bottom:12px; }
+.insp-spot .insp-num { font-size:12px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; opacity:.75; margin-bottom:6px; }
+.insp-spot .insp-note-label { margin-top:10px; display:block; }
+.insp-add { margin:2px 0 18px; }
+/* While recording: a small bar stays on screen so they can scroll the
+   questions and still see it's recording (Tait, 2026-12-17, round 2). */
+.rec-bar { position:fixed; left:50%; bottom:calc(16px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); z-index:60;
+  display:flex; align-items:center; gap:14px; padding:10px 12px 10px 18px; border-radius:999px;
+  background:rgba(8,22,44,.72); -webkit-backdrop-filter:blur(18px) saturate(160%); backdrop-filter:blur(18px) saturate(160%);
+  border:1px solid rgba(255,255,255,.18); box-shadow:inset 1px 1px 0 rgba(255,255,255,.12), 0 12px 30px rgba(0,0,0,.35); color:#fff; font-size:15px; }
+.rec-bar.hidden { display:none; }
+.rec-bar-label { display:inline-flex; align-items:center; gap:8px; }
+.rec-bar b { font-variant-numeric:tabular-nums; }
+.rec-bar button { padding:8px 18px; }
+@media (prefers-reduced-transparency: reduce) { .rec-bar { background:#0b1d38; -webkit-backdrop-filter:none; backdrop-filter:none; } }
 .ob-note { display:flex; gap:14px; align-items:flex-start; padding:18px 20px; margin:6px 0 20px; border-radius:20px;
   border:1px solid rgba(220,199,161,.9); border-left:5px solid #C4AB82; background:linear-gradient(135deg, rgba(196,171,130,.38), rgba(196,171,130,.16));
   box-shadow:inset 1px 1px 0 rgba(255,236,200,.35), 0 10px 26px rgba(0,0,0,.28); }
@@ -27,7 +39,8 @@ html body.glass .welcome .ob-note p { color:#fff; }
 .ob-note p + p { margin-top:8px; }
 .ob-note-icon { flex:none; width:38px; height:38px; border-radius:50%; display:grid; place-items:center; background:#C4AB82; color:#04101f; }
 @media (max-width:560px) {
-  .ob-kinds { grid-template-columns:1fr 1fr; gap:8px; }
+  .ob-brand-drop .dropzone { padding:28px 14px; }
+  .rec-bar { width:calc(100% - 24px); justify-content:space-between; }
   .ob-note { padding:14px 14px; }
   .ob-note p { font-size:15px; }
   .wnav button { flex:1 1 100%; }
@@ -49,6 +62,7 @@ html body.glass .welcome .ob-note p { color:#fff; }
     <main id="stepBody"></main>
   </div>
 </div>
+<div class="rec-bar hidden" id="recBar" role="status" aria-live="polite"><span class="rec-bar-label"><span class="rec-dot"></span> Recording <b id="recBarTime">0:00</b></span><button type="button" class="accent" id="recBarStop">Stop</button></div>
 
 <script>/*__SHELL_JS__*/</script>
 <script>/*__AUTH_JS__*/</script>
@@ -59,13 +73,16 @@ html body.glass .welcome .ob-note p { color:#fff; }
 //      one before it is done:
 //        Welcome      "about 30 minutes, come back any time" → Start
 //        Your brand   footage (a Google Drive folder link, or upload files /
-//                     folders here), brand files with a drop spot for each
-//                     kind (logos, product photos, brand info, fonts,
-//                     colors), and their social links. All optional.
-//        The questions  one page: a note on how to answer, the questions and
-//                     a voice memo recorder (record here, or upload one)
-//        Inspiration  1 to 3 videos or accounts whose style they like, or
-//                     "Build it for me"; then their portal.
+//                     folders here), one big drop box for brand files
+//                     (logos, product photos, brand info, fonts, colors),
+//                     and their social links. All optional.
+//        The questions  one page: a note on how to answer, the voice memo
+//                     recorder at the top (record here, or upload one; a
+//                     small bar stays on screen while recording), then the
+//                     questions
+//        Inspiration  a spot per video or account they like (link + what
+//                     they like about it), or just words, or "Build it for
+//                     me"; then their portal.
 //      (Tait, 2026-12-17, small-business consistent content: the old "Your
 //      footage" step moved into Your brand, and Inspiration is the last step.)
 //   3. Their portal, with a short walkthrough and a "bookmark this" pop-up
@@ -89,17 +106,13 @@ const BUCKET = "onboarding";
 let ME = null, ROLE = null, CLIENT = null, OB = null;
 let current = null;
 // Files in flight or done this visit, per drop zone: { name, size, path, kind, pct, status: "uploading"|"done"|"error", error }
-// Zones: "footage", "brand" (personal brands' voice documents) and one
-// "brand_<kind>" per kind of brand file on a business client's Your brand.
+// Zones: "footage" and "brand" (a business client's brand files, or a
+// personal brand's voice documents). Before round 2 (2026-12-17) a business
+// client had one "brand_<kind>" spot per kind of file; those uploads keep
+// their kind in brand.uploads and still show (and group on the operator's
+// Onboarding panel).
 const UPLOADS = {};
 const liveUploads = zone => UPLOADS[zone] || (UPLOADS[zone] = []);
-// The drop spots for brand files (Tait, 2026-12-17). Each file is stored at
-// <client_id>/brand/<kind>/… and saved in brand.uploads with its kind, so the
-// operator's Onboarding panel can group them.
-const BRAND_KINDS = [
-  ["logos", "Logos"], ["product_photos", "Product photos"], ["brand_info", "Information about your brand"],
-  ["fonts", "Fonts"], ["colors", "Colors"],
-];
 const brandKindOf = zone => zone.startsWith("brand_") ? zone.slice(6) : null;
 const isBrandZone = zone => zone === "brand" || !!brandKindOf(zone);
 let memo = { state: "none" };   // none | recording | recorded | uploading | error
@@ -215,13 +228,13 @@ const uploading = () => Object.values(UPLOADS).some(list => list.some(u => u.sta
 window.addEventListener("beforeunload", e => { if (uploading()) { e.preventDefault(); e.returnValue = ""; } });
 
 // A drop zone: drag and drop files (or folders, where allowed), or choose them.
-function dropzoneHtml(zone, { folders, small, title }) {
+function dropzoneHtml(zone, { folders, small, title, button }) {
   return `<div class="dropzone${small ? " dz-small" : ""}" data-zone="${zone}" tabindex="0">
     <input type="file" multiple hidden data-pick>
     ${folders ? `<input type="file" multiple webkitdirectory directory hidden data-pick-folder>` : ""}
     <div class="dz-title">${title ? escapeHtml(title) : `Drag and drop ${folders ? "files or folders" : "your files"} here`}</div>
     ${small ? `<div class="dz-or">Drag files here, or</div>` : `<div class="dz-or">or</div>`}
-    <div class="dz-buttons"><button type="button" class="${small ? "" : "primary"}" data-choose>Choose files</button>${folders ? `<button type="button" data-choose-folder>Choose a folder</button>` : ""}</div>
+    <div class="dz-buttons"><button type="button" class="${small ? "" : "primary"}" data-choose>${escapeHtml(button || "Choose files")}</button>${folders ? `<button type="button" data-choose-folder>Choose a folder</button>` : ""}</div>
   </div>
   <div class="upload-list" data-list="${zone}"></div>`;
 }
@@ -317,16 +330,26 @@ let recorder = null, recChunks = [], recTimer = null, recStart = 0;
 function memoHtml() {
   const saved = OB && OB.voice_memo_path;
   if (memo.state === "recording") return `<div class="memo-rec"><span class="rec-dot"></span> Recording <b id="recTime">0:00</b></div>
-    <p class="meta">Keep this page open while you talk. Tap Stop when you're finished.</p>
+    <p class="meta">Keep this page open while you scroll and talk. Tap Stop when you're finished.</p>
     <button type="button" class="accent" data-stop>Stop</button>`;
   if (memo.state === "recorded") return `<p class="meta">Listen back if you like, then save it.</p>
     <audio controls src="${memo.url}" style="width:100%"></audio>
     <div class="dz-buttons" style="margin-top:12px"><button type="button" class="primary" data-memo-save>Save my voice memo</button><button type="button" data-redo>Record again</button></div>`;
   if (memo.state === "uploading") return `<p>Saving your voice memo… <b>${memo.pct || 0}%</b></p><div class="up-bar"><div style="width:${memo.pct || 0}%"></div></div><p class="meta">Keep this page open until it's saved.</p>`;
-  return `${saved ? `<div class="memo-saved">✓ Your voice memo is saved.</div><p class="meta">Want to replace it? Record or upload a new one.</p>` : `<p class="meta">Tap Record and talk through your answers in one go. About 15 to 25 minutes is perfect. Already recorded one on your phone? Upload it instead.</p>`}
+  return `${saved ? `<div class="memo-saved">✓ Your voice memo is saved.</div><p class="meta">Want to replace it? Record or upload a new one.</p>` : `<p class="meta">Tap Record, then scroll down and talk through your answers in one go. About 15 to 25 minutes is perfect. Already recorded one on your phone? Upload it instead.</p>`}
     ${memo.state === "error" ? `<p class="auth-error">${escapeHtml(memo.error || "That didn't work.")}</p>${memo.file ? `<div class="dz-buttons" style="margin-bottom:10px"><button type="button" class="primary" data-memo-retry>Try saving again</button></div>` : ""}` : ""}
     <div class="dz-buttons">${canRecord() ? `<button type="button" class="accent" data-rec>● Record</button>` : ""}<button type="button" ${canRecord() ? "" : `class="primary"`} data-memo-pick>Upload a recording</button></div>
     <input type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.caf" hidden data-memo-file>`;
+}
+// The bar that stays on screen while recording (Tait, 2026-12-17, round 2):
+// "Recording 4:32" and Stop, so they can scroll the questions.
+const stopRecording = () => recorder && recorder.state !== "inactive" && recorder.stop();
+function showRecBar(on) {
+  const bar = document.getElementById("recBar");
+  if (!bar) return;
+  bar.classList.toggle("hidden", !on);
+  if (on) document.getElementById("recBarTime").textContent = "0:00";
+  document.getElementById("recBarStop").onclick = stopRecording;
 }
 // A storage or database error in words (some come back as objects).
 const errText = e => (e && (e.message || e.error_description || e.error)) || String(e || "unknown error");
@@ -361,6 +384,7 @@ function wireMemo(body, rerender) {
       recorder.onstop = () => {
         stream.getTracks().forEach(t => t.stop());
         clearInterval(recTimer);
+        showRecBar(false);
         const blob = new Blob(recChunks, { type: recorder.mimeType || "audio/webm" });
         memo = { state: "recorded", blob, url: URL.createObjectURL(blob) };
         rerender();
@@ -369,10 +393,14 @@ function wireMemo(body, rerender) {
       recStart = Date.now();
       memo = { state: "recording" };
       rerender();
-      recTimer = setInterval(() => { const t = document.getElementById("recTime"); if (t) { const s = Math.floor((Date.now() - recStart) / 1000); t.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); } }, 500);
+      showRecBar(true);
+      recTimer = setInterval(() => {
+        const s = Math.floor((Date.now() - recStart) / 1000), txt = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+        ["recTime", "recBarTime"].forEach(id => { const t = document.getElementById(id); if (t) t.textContent = txt; });
+      }, 500);
     } catch (e) { memo = { state: "error", error: "We couldn't use your microphone (" + (e.message || e) + "). Allow microphone access, or upload a recording instead." }; rerender(); }
   };
-  if (q("[data-stop]")) q("[data-stop]").onclick = () => recorder && recorder.state !== "inactive" && recorder.stop();
+  if (q("[data-stop]")) q("[data-stop]").onclick = stopRecording;
   if (q("[data-memo-retry]")) q("[data-memo-retry]").onclick = () => saveMemoFile(memo.file, rerender);
   if (q("[data-redo]")) q("[data-redo]").onclick = () => { memo = { state: "none" }; rerender(); };
   if (q("[data-memo-save]")) q("[data-memo-save]").onclick = () => {
@@ -426,11 +454,11 @@ const STEPS = {
   questions: () => `
     <h1>The questions</h1>
     <div class="ob-note" role="note"><div class="ob-note-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/></svg></div><div>
-      <p><b>Read the questions, then answer them in one voice memo at the bottom of this page.</b> Talk the way you'd explain it to a friend.</p>
+      <p><b>Start with the voice memo below: tap Record, then scroll through the questions and answer them.</b> Talk the way you'd explain it to a friend.</p>
       <p>Don't feel the need to answer all the questions, but the more information, the better.</p></div></div>
+    <div class="card memo-card"><h2>Your voice memo</h2><div data-memo>${memoHtml()}</div></div>
     <div class="card">${questionsFor(CLIENT).map(s => `<div class="qsec"><h3>${escapeHtml(s.section)}</h3>${s.note ? `<p class="meta qnote">${escapeHtml(s.note)}</p>` : ""}<ol class="doc-body" style="margin:0 0 6px">${s.items.map(it => `
       <li class="qitem${it.story ? " story" : ""}"><div class="q">${it.story ? `<span class="badge qstory">Story</span> ` : ""}${escapeHtml(it.q)}</div></li>`).join("")}</ol></div>`).join("")}</div>
-    <div class="card memo-card"><h2>Your voice memo</h2><div data-memo>${memoHtml()}</div></div>
     <div class="wnav"><span></span><button type="button" class="primary" data-next ${OB && OB.voice_memo_path && memo.state !== "uploading" ? "" : "disabled"}>${personalBrand() ? "I'm done, take me to my portal" : "Continue"}</button></div>
     ${errHtml}`,
 };
@@ -438,8 +466,9 @@ const STEPS = {
 // "Your brand" for a business client (Tait, 2026-12-17): three parts, all
 // optional. Footage: a Google Drive folder link, or upload it here (the old
 // Your footage step's uploader; saved in the footage step as before). Brand
-// files: one drop spot per kind. Social links: Instagram, Facebook, TikTok.
-// Saved in the brand step: { files, uploads (each with its kind), socials, done }.
+// files: one big drop box (round 2; before, one spot per kind, and those
+// older uploads keep their kind). Social links: Instagram, Facebook, TikTok.
+// Saved in the brand step: { files, uploads, socials, done }.
 const SOCIALS = [["instagram", "Instagram", "https://www.instagram.com/yourbusiness"], ["facebook", "Facebook", "https://www.facebook.com/yourbusiness"], ["tiktok", "TikTok", "https://www.tiktok.com/@yourbusiness"]];
 // What they've typed this visit, kept across re-renders (each upload re-renders).
 let BRAND_FORM = null;
@@ -463,10 +492,10 @@ function brandStepHtml() {
       <h3 class="ob-or">Prefer to send it straight to us? Upload it here</h3>
       ${dropzoneHtml("footage", { folders: true })}
     </div>
-    <div class="card ob-part">
+    <div class="card ob-part ob-brand-drop">
       <h2>Your brand files</h2>
-      <p class="meta ob-sub">Upload any documents you have related to your brand.</p>
-      <div class="ob-kinds">${BRAND_KINDS.map(([kind, label]) => `<div class="ob-kind">${dropzoneHtml("brand_" + kind, { folders: false, small: true, title: label })}</div>`).join("")}</div>
+      <p class="ob-sub">Drop in anything about your brand: logos, product photos, information about your brand, fonts and colors.</p>
+      ${dropzoneHtml("brand", { folders: false, button: "Upload files" })}
     </div>
     <div class="card ob-part">
       <h2>Your social media</h2>
@@ -490,19 +519,66 @@ function refreshBrandButtons(body) {
   if (none) none.disabled = busy || has;
 }
 
-// Inspiration, the last step for a business client (Tait, 2026-12-17): the
-// same data as personal brands' Your style (brand.style).
+// Inspiration, the last step for a business client (Tait, 2026-12-17; round
+// 2 the same day): a spot per video or account they like (a link box and a
+// small "What do you like about it?" box), 3 to start and "+ Add another",
+// then "Or just tell us what you like" in words. Saved as brand.style =
+// { links, items: [{ link, note }], notes, build_for_me, done }: `links`
+// (just the links) and `notes` (their words) keep the shape personal
+// brands' Your style, the operator panel and the AI's format-fit read.
+let INSP = null;   // what they've typed this visit: { items: [{ link, note }], notes }
+function inspForm(st) {
+  if (!INSP) {
+    const items = Array.isArray(st.items) && st.items.length ? st.items.map(x => ({ link: x.link || "", note: x.note || "" }))
+      : (st.links || []).map(l => ({ link: l, note: "" }));
+    while (items.length < 3) items.push({ link: "", note: "" });
+    INSP = { items, notes: st.build_for_me ? "" : st.notes || "" };
+  }
+  return INSP;
+}
+const inspHasSomething = f => f.items.some(x => x.link.trim()) || !!f.notes.trim();
 function inspirationHtml(st) {
+  const f = inspForm(st);
   return `
     <h1>Inspiration</h1>
-    <p class="lead">Paste 1 to 3 videos or accounts whose style you like.</p>
-    <div class="card"><label for="styleLinks">Videos or accounts you like</label>
-      <textarea id="styleLinks" rows="4" placeholder="One per line: a link to a reel, TikTok or YouTube video, or @an_account">${escapeHtml((st.links || []).join("\n"))}</textarea>
-      <label for="styleNotes" style="margin-top:12px;display:block">What do you like about them? <span class="meta">(optional)</span></label>
-      <textarea id="styleNotes" rows="3" placeholder="The editing, the energy, how they talk to camera, the captions…">${escapeHtml(st.notes || "")}</textarea></div>
+    <p class="lead">Show us videos or accounts you like. Add as many as you want.</p>
+    ${f.items.map((x, i) => `<div class="card insp-spot" data-spot="${i}">
+      <div class="insp-num">${i + 1}</div>
+      <input type="text" id="inspLink${i}" data-insp-link="${i}" aria-label="Link ${i + 1}" inputmode="url" autocomplete="off" placeholder="Paste a link to a video or account you like" value="${escapeHtml(x.link)}">
+      <label for="inspNote${i}" class="insp-note-label">What do you like about it? <span class="meta">(optional)</span></label>
+      <input type="text" id="inspNote${i}" data-insp-note="${i}" autocomplete="off" placeholder="The music, the close-ups, how they talk…" value="${escapeHtml(x.note)}">
+    </div>`).join("")}
+    <button type="button" class="insp-add" data-insp-add>+ Add another</button>
+    <div class="card"><label for="inspWords">Or just tell us what you like</label>
+      <textarea id="inspWords" rows="3" placeholder="Calm videos with soft music, close-ups of hands working.">${escapeHtml(f.notes)}</textarea></div>
     <div class="wnav"><button type="button" data-none>I don't have any inspiration. Build it for me.</button>
       <button type="button" class="primary" data-next disabled>I'm done, take me to my portal</button></div>
     ${errHtml}`;
+}
+function wireInspiration(body) {
+  const f = INSP, goBtn = body.querySelector("[data-next]");
+  const refresh = () => { goBtn.disabled = !inspHasSomething(f); };
+  body.querySelectorAll("[data-insp-link]").forEach(i => i.oninput = () => { f.items[+i.dataset.inspLink].link = i.value; refresh(); });
+  body.querySelectorAll("[data-insp-note]").forEach(i => i.oninput = () => { f.items[+i.dataset.inspNote].note = i.value; });
+  body.querySelector("#inspWords").oninput = e => { f.notes = e.target.value; refresh(); };
+  body.querySelector("[data-insp-add]").onclick = () => {
+    f.items.push({ link: "", note: "" });
+    const y = window.scrollY; render(); window.scrollTo(0, y);
+    const el = document.getElementById("inspLink" + (f.items.length - 1)); if (el) el.focus();
+  };
+  refresh();
+  const finish = buildForMe => async () => {
+    setErr(body, "");
+    body.querySelectorAll(".wnav button").forEach(b => b.disabled = true);
+    const items = f.items.map(x => ({ link: x.link.trim(), note: x.note.trim() })).filter(x => x.link || x.note);
+    const style = buildForMe ? { build_for_me: true, links: [], items: [], notes: "", done: true }
+      : { build_for_me: false, links: items.map(x => x.link).filter(Boolean), items, notes: f.notes.trim(), done: true };
+    let r = await save("brand", { ...brandOf(), style });
+    if (!r.error) r = await finishOnboarding();
+    if (r.error) { refresh(); body.querySelector("[data-none]").disabled = false; return setErr(body, r.error.message); }
+  };
+  body.querySelector("[data-none]").onclick = finish(true);
+  goBtn.onclick = finish(false);
 }
 // The last step: onboarding is done, then their portal and its walkthrough.
 async function finishOnboarding() {
@@ -570,6 +646,7 @@ const styleLinksFrom = text => String(text || "").split(/[\n,]+/).map(x => x.tri
 
 const WIRE = {
   style: body => {
+    if (!personalBrand()) return wireInspiration(body);   // Inspiration, for a business client
     const links = body.querySelector("#styleLinks"), goBtn = body.querySelector("[data-next]");
     const refresh = () => { goBtn.disabled = !styleLinksFrom(links.value).length; };
     links.oninput = refresh; refresh();
@@ -629,7 +706,7 @@ const WIRE = {
   brand: body => {
     if (personalBrand()) return wireVoice(body);
     const rerender = () => { if (current === "brand") { const y = window.scrollY; render(); window.scrollTo(0, y); } };
-    const zones = ["footage"].concat(BRAND_KINDS.map(([k]) => "brand_" + k));
+    const zones = ["footage", "brand"];
     zones.forEach(z => { wireDropzone(body, z, rerender); body.querySelector(`[data-list="${z}"]`).innerHTML = uploadListHtml(z); });
     const form = brandForm();
     body.querySelector("#driveLink").oninput = e => { form.drive_link = e.target.value; refreshBrandButtons(body); };

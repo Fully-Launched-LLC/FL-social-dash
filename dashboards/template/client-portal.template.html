@@ -38,6 +38,7 @@
   <!-- To Film: the whole month at once, grouped by where you'll be. -->
   <section class="view active" id="view-film">
     <div class="page-head"><h1>To Film</h1><p>Everything to film this month, on one page. Film one group at a time and you'll be done in about 2 hours.</p></div>
+    <div id="filmTips"></div>
     <div id="filmProgress"></div>
     <div data-panel="film">
       <p class="meta panel-help" style="margin:8px 0 12px">On each card: read how to film it, film it, then tap <b>Upload footage</b> on that card and <b>Video has been filmed</b>.</p>
@@ -1030,6 +1031,91 @@ function filmProgress() {
     && !FILMING_STATUSES.includes(v.status) && v.status !== "rejected").length;
   return { filmed, total: filmed + left };
 }
+// Film at the best quality (Tait, 2026-12-17, round 2): a short,
+// collapsible tips box at the top of To Film, like How to post. Open until
+// they close it once (remembered in this browser).
+const FILM_TIPS_SEEN = "fl-film-tips-closed";
+function filmTipsHtml(open) {
+  return `<details class="card how-to-post film-tips"${open ? " open" : ""}><summary><b>Film at the best quality</b></summary>
+    <ol class="how-steps">
+      <li><b>Turn on 4K</b> (do this once). iPhone: <b>Settings → Camera → Record Video → 4K at 30 fps</b>. Android: open the camera app → settings (gear) → <b>Video size → UHD / 4K</b>.</li>
+      <li><b>Use window light.</b> Stand with a window to your left or right, or in front of you, never behind you.</li>
+      <li><b>Turn off overhead lights.</b> They make shadows under your eyes.</li>
+      <li><b>Talking heads:</b> use your selfie camera so you can see yourself. Prop the phone at eye level, held upright.</li>
+      <li><b>Wipe the lens</b> and pick a quiet spot.</li>
+    </ol>
+  </details>`;
+}
+function renderFilmTips() {
+  const el = document.getElementById("filmTips");
+  let closed = false;
+  try { closed = !!localStorage.getItem(FILM_TIPS_SEEN); } catch (e) {}
+  el.innerHTML = filmTipsHtml(!closed);
+  const d = el.querySelector("details");
+  d.addEventListener("toggle", () => { try { if (d.open) localStorage.removeItem(FILM_TIPS_SEEN); else localStorage.setItem(FILM_TIPS_SEEN, "1"); } catch (e) {} });
+}
+
+// This month's B-roll (Tait, 2026-12-17, round 2): one overview list above
+// the B-roll cards of every clip to capture this month, from every B-roll
+// and "film when it happens" card's editor_brief.brollShots plus the photo
+// cards' photos. "This month" = cards still to film whose film-by day (or
+// event day) is before the 1st of the month after next, or not set. Grouped
+// by place (editor_brief.filmGroup, else "In your workshop" for B-roll and
+// "At the market" for events; photos are always "Photos to take"). The same
+// clip on several cards is one line (case, punctuation and "(5 sec)" don't
+// matter), with the videos it's for. Ticks are kept in this browser only
+// (localStorage, per client, place and line).
+const BROLL_PLACE = { broll: "In your workshop", event: "At the market" };
+const PHOTOS_PLACE = "Photos to take";
+const shotKey = t => String(t).toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+function monthBroll(vids) {
+  const d = new Date(), limit = new Date(d.getFullYear(), d.getMonth() + 2, 1);
+  const cutoff = limit.getFullYear() + "-" + String(limit.getMonth() + 1).padStart(2, "0") + "-01";
+  const groups = new Map();
+  vids.forEach(v => {
+    const kind = cardKind(v);
+    if (!["broll", "event", "photos"].includes(kind)) return;
+    const when = (kind === "event" && (v.editorBrief || {}).eventDate) || v.dueToFilm || "";
+    if (when && when >= cutoff) return;
+    const place = kind === "photos" ? PHOTOS_PLACE : String((v.editorBrief || {}).filmGroup || "").trim() || BROLL_PLACE[kind];
+    if (!groups.has(place)) groups.set(place, new Map());
+    const lines = groups.get(place);
+    brollShots(v).forEach(text => {
+      const key = shotKey(text);
+      if (!key) return;
+      if (!lines.has(key)) lines.set(key, { key: place.toLowerCase() + "|" + key, text, titles: [] });
+      const title = String(v.title || "(untitled)").replace(/^Photos for: /, "");
+      if (!lines.get(key).titles.includes(title)) lines.get(key).titles.push(title);
+    });
+  });
+  // The AI's own places first (in the order they come up), then the usual
+  // places (workshop, market), photos last.
+  const rank = place => place === PHOTOS_PLACE ? 3 : place === BROLL_PLACE.event ? 2 : place === BROLL_PLACE.broll ? 1 : 0;
+  return [...groups.entries()].filter(([, m]) => m.size)
+    .sort((a, b) => rank(a[0]) - rank(b[0]))
+    .map(([place, m]) => ({ place, lines: [...m.values()] }));
+}
+const brollTickKey = key => "fl-broll-tick:" + (CLIENT && CLIENT.id) + ":" + key;
+const brollTicked = key => { try { return !!localStorage.getItem(brollTickKey(key)); } catch (e) { return false; } };
+function brollOverviewEl(vids) {
+  const groups = monthBroll(vids);
+  if (!groups.length) return null;
+  const all = groups.flatMap(g => g.lines), done = all.filter(l => brollTicked(l.key)).length;
+  const box = document.createElement("div");
+  box.className = "card broll-overview";
+  box.innerHTML = `<div class="bo-head"><h4>This month's B-roll: capture these whenever you're working</h4>
+      <span class="meta bo-count">${done} of ${all.length} captured</span></div>
+    <p class="meta" style="margin:2px 0 8px">Every clip and photo from this month's cards, in one list. Tick each one once you have it. Each card below still has its own list.</p>
+    ${groups.map(g => `<div class="bo-group"><div class="bo-place">${escapeHtml(g.place)}</div>
+      ${g.lines.map(l => `<label class="bo-line${brollTicked(l.key) ? " done" : ""}"><input type="checkbox" data-bo="${escapeHtml(l.key)}"${brollTicked(l.key) ? " checked" : ""}>
+        <span><span class="bo-text">${escapeHtml(l.text)}</span><span class="bo-for">For: ${l.titles.map(escapeHtml).join(", ")}</span></span></label>`).join("")}</div>`).join("")}`;
+  box.querySelectorAll("[data-bo]").forEach(cb => cb.onchange = () => {
+    try { if (cb.checked) localStorage.setItem(brollTickKey(cb.dataset.bo), "1"); else localStorage.removeItem(brollTickKey(cb.dataset.bo)); } catch (e) {}
+    cb.closest(".bo-line").classList.toggle("done", cb.checked);
+    box.querySelector(".bo-count").textContent = `${box.querySelectorAll("[data-bo]:checked").length} of ${all.length} captured`;
+  });
+  return box;
+}
 function renderToFilm() {
   const vids = videosInTab("film");
   const when = v => cardKind(v) === "event" ? (v.editorBrief || {}).eventDate || v.dueToFilm || "9999" : v.dueToFilm || "9999";
@@ -1041,7 +1127,9 @@ function renderToFilm() {
   const el = document.getElementById("listToFilm");
   el.innerHTML = "";
   document.querySelector('[data-panel="film"] .panel-help').style.display = vids.length ? "" : "none";
+  renderFilmTips();
   if (!vids.length) { el.innerHTML = emptyHtml("Nothing to film right now. When your next videos are ready to film, they show up here."); return; }
+  const overview = brollOverviewEl(vids);
   // Within each kind, one group per filming place: editor_brief.filmGroup
   // (free text from the AI team, e.g. "At the kitchen table"), else the
   // kind's usual place.
@@ -1055,6 +1143,9 @@ function renderToFilm() {
       box.className = "film-group"; box.dataset.kind = g.kind; box.dataset.place = place;
       box.innerHTML = `<div class="film-group-head"><h3>${escapeHtml(g.title)} <span class="film-where">${escapeHtml(place)}</span> <span class="meta" style="font-weight:400">· ${group.length} to ${g.kind === "photos" ? "take" : "film"}</span></h3>
         <p class="meta">${escapeHtml(g.help)}</p></div>`;
+      // The month's B-roll overview sits under the first B-roll heading,
+      // before its cards (or before photos / events when there's no B-roll).
+      if (overview && !overview.parentNode && (g.kind === "broll" || (g.kind !== "talking_head" && !vids.some(x => cardKind(x) === "broll")))) box.appendChild(overview);
       group.forEach(v => box.appendChild(videoCard(v)));
       el.appendChild(box);
     });
@@ -1063,15 +1154,17 @@ function renderToFilm() {
 
 // ---------- Ready to Post (Tait, 2026-12-17) ----------
 // The client posts their own videos. Each approved video, in post-date
-// order: watch it, Download it, pick a caption (the operator's caption plus
-// the AI's ideas in editor_brief.captionDraft.captions), how to post, and
-// Mark posted (mark_posted, 047; the picked caption is kept in
-// editor_brief.postedCaption).
-const CHOSEN_CAPTION = {};   // video id -> the caption they picked
+// order: watch it, Download it, 3 caption ideas each with Copy (round 2:
+// the operator's caption, then the AI's ideas in
+// editor_brief.captionDraft.captions, then captionDraft.caption; no
+// duplicates, at most 3), how to post, and Mark posted (mark_posted, 047;
+// the caption they last copied, if any, is kept in editor_brief.postedCaption).
+const CHOSEN_CAPTION = {};   // video id -> the caption they last copied
+const MAX_CAPTIONS = 3;
 function captionIdeas(v) {
   const d = (v.editorBrief || {}).captionDraft || {};
   const all = [v.caption].concat(Array.isArray(d.captions) ? d.captions : [], d.caption || []);
-  return all.map(c => String(c || "").trim()).filter((c, i, arr) => c && arr.indexOf(c) === i);
+  return all.map(c => String(c || "").trim()).filter((c, i, arr) => c && arr.indexOf(c) === i).slice(0, MAX_CAPTIONS);
 }
 function renderPost() {
   const list = document.getElementById("listPost"), how = document.getElementById("howToPost");
@@ -1083,11 +1176,13 @@ function renderPost() {
 }
 function howToPostHtml(open) {
   return `<details class="card how-to-post"${open ? " open" : ""}><summary><b>How to post a video on Instagram</b></summary>
+    <div class="how-setup"><b>Do this once: turn on "Upload at highest quality"</b>
+      <p>In Instagram, go to your <b>Profile</b> → <b>☰ menu</b> (three lines, top right) → <b>Settings and activity</b> → <b>Data usage and media quality</b> → turn on <b>Upload at highest quality</b>.</p></div>
     <ol class="how-steps">
-      <li>Tap <b>Download</b> on the video below. On a computer, send it to your phone (AirDrop or email).</li>
+      <li>Tap <b>Download</b> on the video below. On a computer, AirDrop it to your phone.</li>
       <li>Open Instagram and tap <b>+</b> at the bottom.</li>
       <li>Tap <b>Reel</b>, then pick the video.</li>
-      <li>Tap <b>Next</b>. Pick a caption below, tap <b>Copy</b>, and paste it in.</li>
+      <li>Tap <b>Next</b>. Pick one of the 3 captions below, tap <b>Copy</b>, and paste it in.</li>
       <li>Tap <b>Share</b>. To post on Facebook too, turn on <b>Share to Facebook</b> first.</li>
       <li>Come back here and tap <b>Mark posted</b>.</li>
     </ol>
@@ -1104,18 +1199,17 @@ function postCard(v) {
   const card = document.createElement("div");
   card.className = "card post-card";
   const li = isLinkedInPost(v), caps = li ? [] : captionIdeas(v);
-  if (!li && caps.length && !CHOSEN_CAPTION[v.id]) CHOSEN_CAPTION[v.id] = caps[0];
   card.innerHTML = `${li ? `<div class="meta" style="margin-bottom:2px">LinkedIn post</div>` : ""}<b class="video-card" style="display:inline-block;margin-bottom:8px;font-family:var(--font-serif);font-weight:400;font-size:1.05rem" data-open>${escapeHtml(v.title || "(untitled)")}</b>
     ${cardFacts(v, filmedBy(v))}
     <div class="actions" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px">
       ${li ? `<button data-copy-post>Copy the post</button>${v.photoPath ? `<button data-photo-dl>Download photo</button>` : ""}`
         : `<button data-watch>Watch the video</button><button data-download>Download</button>`}
     </div>
-    ${li ? fieldRow("Your post", v.caption) : caps.length ? `<div class="cap-ideas"><b class="cap-head">Pick a caption</b>${caps.map((c, i) => `
+    ${li ? fieldRow("Your post", v.caption) : caps.length ? `<div class="cap-ideas"><b class="cap-head">${caps.length === 1 ? "Your caption" : `${caps.length} caption ideas: pick one`}</b>${caps.map((c, i) => `
       <div class="cap-idea${CHOSEN_CAPTION[v.id] === c ? " chosen" : ""}" data-cap="${i}">
         <div class="cap-text">${escapeHtml(c)}</div>
-        <div class="cap-btns"><button data-use-cap="${i}" class="${CHOSEN_CAPTION[v.id] === c ? "primary" : ""}">${CHOSEN_CAPTION[v.id] === c ? "✓ Using this caption" : "Use this caption"}</button><button data-copy-cap="${i}">Copy</button></div>
-      </div>`).join("")}</div>` : `<p class="meta">Your caption is on its way.</p>`}
+        <div class="cap-btns"><button data-copy-cap="${i}">Copy</button></div>
+      </div>`).join("")}</div>` : `<p class="meta">Your captions are on their way.</p>`}
     <div class="post-done"><button class="primary" data-mark-posted>Mark posted</button><span class="meta post-msg"></span></div>`;
   card.querySelector("[data-open]").onclick = () => openCalendarVideo(v.id);
   const msg = card.querySelector(".post-msg");
@@ -1123,11 +1217,11 @@ function postCard(v) {
     try { await navigator.clipboard.writeText(text); btn.textContent = "Copied ✓"; setTimeout(() => { btn.textContent = btn.dataset.copyPost != null ? "Copy the post" : "Copy"; }, 2500); }
     catch (e) { showMessage("Copy this", `<textarea rows="8" style="width:100%">${escapeHtml(text)}</textarea>`); }
   };
-  card.querySelectorAll("[data-copy-cap]").forEach(b => b.onclick = () => copy(caps[+b.dataset.copyCap], b));
-  card.querySelectorAll("[data-use-cap]").forEach(b => b.onclick = () => {
-    CHOSEN_CAPTION[v.id] = caps[+b.dataset.useCap];
-    const fresh = postCard(v); card.replaceWith(fresh);
-    const again = fresh.querySelector(`[data-copy-cap="${b.dataset.useCap}"]`); if (again) copy(caps[+b.dataset.useCap], again);
+  // Copy also marks it as the one they're using (kept with Mark posted).
+  card.querySelectorAll("[data-copy-cap]").forEach(b => b.onclick = () => {
+    CHOSEN_CAPTION[v.id] = caps[+b.dataset.copyCap];
+    card.querySelectorAll(".cap-idea").forEach(x => x.classList.toggle("chosen", x.dataset.cap === b.dataset.copyCap));
+    copy(caps[+b.dataset.copyCap], b);
   });
   const cp = card.querySelector("[data-copy-post]"); if (cp) cp.onclick = () => copy(v.caption || "", cp);
   const pd = card.querySelector("[data-photo-dl]"); if (pd) pd.onclick = () => downloadPhoto(v, pd);
@@ -1391,7 +1485,7 @@ const tourGo = goView;
 // The first To Film card the client films themselves (it has an Upload
 // footage button), else the first one.
 const tourUpload = c => c && [...c.querySelectorAll(".btn")].find(a => /^Upload (footage|photos)$/.test(a.textContent.trim()));
-const tourCard = () => { const cards = [...document.querySelectorAll("#listToFilm .film-group > .card")]; return cards.find(tourUpload) || cards[0]; };
+const tourCard = () => { const cards = [...document.querySelectorAll("#listToFilm .film-group > .card:not(.broll-overview)")]; return cards.find(tourUpload) || cards[0]; };
 const tourGroup = kind => document.querySelector(`#listToFilm .film-group[data-kind="${kind}"] .film-group-head`);
 // The review steps open the review window on the first finished video
 // waiting for them (once), and point at its parts. With none waiting (a new
@@ -1433,11 +1527,11 @@ const inReviewOr = (sel, fallback) => () => inReview(sel)() || inReview(fallback
 const reviewButton = re => () => [...(inReview(".rv-actions")()?.querySelectorAll("button") || [])].find(b => re.test(b.textContent)) || inReview(".rv-actions")();
 const TOUR = [
   { go: () => tourGo("film"), el: () => document.querySelector('.nav-item[data-view="film"]'),
-    title: "To Film", html: () => "Everything to film this month is here, on one page. The number shows how many are left. Most people film the whole month in about 2 hours." },
+    title: "To Film", html: () => "Everything to film this month is here, on one page. The number shows how many are left. Most people film the whole month in about 2 hours. Tips for the best quality are at the top." },
   { go: () => tourGo("film"), el: () => tourGroup("talking_head"),
     title: "Talking heads", html: () => "You at your desk, talking to the camera. Set up once and film these one after another." },
   { go: () => tourGo("film"), el: () => tourGroup("broll"),
-    title: "B-roll", html: () => "Short clips of you at work. Each card lists 5 to 7 clips. Have someone film you doing them. We add the words on screen." },
+    title: "B-roll", html: () => "Short clips of you at work. The list at the top has every clip and photo for the month in one place: tick each one off as you get it. Each card also lists its own 5 to 7 clips. Have someone film you doing them. We add the words on screen." },
   { go: () => tourGo("film"), el: () => tourCard(),
     title: "Each card is one video", html: () => "Each card tells you how to film it and the question to answer. Then:<ul class=\"tour-list\"><li><b>Hook</b>: the first line, the one that makes people stop scrolling.</li><li><b>Outline</b>: the main points, in order.</li><li><b>Script</b>: word for word, only if you need it.</li></ul>Film it your way: read the script, talk through the outline, or just answer the question." },
   { go: () => tourGo("film"), el: () => tourUpload(tourCard()),

@@ -218,6 +218,14 @@ check("sounds: a bad answer gives nothing (then the fallback)", snd.parse_pick("
 check("sounds: fallback = top 2 niche + top broad", [p["song"] for p in snd.fallback_pick(cands)] == ["Nightcall", "Midnight City", "Broad Hit"])
 check("sounds: message lists links and asks for Posted", "instagram.com/reels/audio/111" in pr.sounds_message(rk) and "✅ Posted" in pr.sounds_message(rk))
 check("sounds: empty list still tells him where to find one", "Add audio → Trending" in pr.sounds_message([]))
+_eb = bridge.caption_draft({"kind": "broll"}, "One", "Two", "Three", "On screen", "Cover")
+check("captions put: 3 caption ideas, best first, the rest of editor_brief kept", _eb["captionDraft"]["captions"] == ["One", "Two", "Three"] and _eb["kind"] == "broll" and _eb["captionDraft"]["onScreenCaption"] == "On screen", _eb)
+check("captions put: blanks and repeats dropped", bridge.caption_draft({}, "One", " ", "One")["captionDraft"]["captions"] == ["One"])
+check("captions put: --caption2 only still works", bridge.caption_draft({}, "One", "Two")["captionDraft"]["captions"] == ["One", "Two"])
+try:
+    bridge.caption_draft({}, "One", "Two", "Three \u2014 dash"); check("captions put: an em dash is refused", False)
+except ValueError:
+    check("captions put: an em dash is refused", True)
 print("all passed" if not fails else f"{fails} failed")
 note = team_lead_note([{"text": "L1-64 yes", "voice": False, "files": []},
                        {"text": "use the light yellow", "voice": True, "files": ["/c/tg-x.jpg"]}])
