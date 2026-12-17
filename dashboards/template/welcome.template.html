@@ -38,6 +38,8 @@ html body.glass .welcome .wstep .ob-part label { color:rgba(255,255,255,.9); }
 html body.glass .welcome .ob-note p { color:#fff; }
 .ob-note p + p { margin-top:8px; }
 .ob-note-icon { flex:none; width:38px; height:38px; border-radius:50%; display:grid; place-items:center; background:#C4AB82; color:#04101f; }
+.memo-reminder { margin:20px 0 6px; }
+.memo-reminder.done { border-color:rgba(120,200,150,.8); border-left-color:#5fbf86; background:linear-gradient(135deg, rgba(95,191,134,.28), rgba(95,191,134,.12)); }
 @media (max-width:560px) {
   .ob-brand-drop .dropzone { padding:28px 14px; }
   .rec-bar { width:calc(100% - 24px); justify-content:space-between; }
@@ -410,6 +412,17 @@ function wireMemo(body, rerender) {
   if (q("[data-memo-pick]")) { const input = q("[data-memo-file]"); q("[data-memo-pick]").onclick = () => input.click(); input.onchange = () => { if (input.files[0]) saveMemoFile(input.files[0], rerender); }; }
 }
 
+// The reminder under the last question (Tait, 2026-12-17, round 3): once
+// they're done talking, scroll back up, Stop, Save my voice memo, Continue.
+// A button takes them back to the memo; once saved it just says so.
+function memoReminderHtml() {
+  const saved = OB && OB.voice_memo_path && memo.state !== "uploading" && memo.state !== "recorded" && memo.state !== "recording";
+  if (saved) return `<div class="ob-note memo-reminder done" role="note" data-memo-reminder><div><p><b>✓ Your voice memo is saved.</b> Tap Continue.</p></div></div>`;
+  return `<div class="ob-note memo-reminder" role="note" data-memo-reminder><div class="ob-note-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></div><div>
+      <p><b>Done talking?</b> Scroll back up to your voice memo, tap <b>Stop</b>, then tap <b>Save my voice memo</b>. Once it says ✓ saved, tap Continue.</p>
+      <div class="dz-buttons" style="margin-top:12px"><button type="button" class="accent" data-to-memo>Take me to my voice memo</button></div></div></div>`;
+}
+
 // ---------- the steps ----------
 const STEPS = {
   password: () => `
@@ -459,6 +472,7 @@ const STEPS = {
     <div class="card memo-card"><h2>Your voice memo</h2><div data-memo>${memoHtml()}</div></div>
     <div class="card">${questionsFor(CLIENT).map(s => `<div class="qsec"><h3>${escapeHtml(s.section)}</h3>${s.note ? `<p class="meta qnote">${escapeHtml(s.note)}</p>` : ""}<ol class="doc-body" style="margin:0 0 6px">${s.items.map(it => `
       <li class="qitem${it.story ? " story" : ""}"><div class="q">${it.story ? `<span class="badge qstory">Story</span> ` : ""}${escapeHtml(it.q)}</div></li>`).join("")}</ol></div>`).join("")}</div>
+    ${memoReminderHtml()}
     <div class="wnav"><span></span><button type="button" class="primary" data-next ${OB && OB.voice_memo_path && memo.state !== "uploading" ? "" : "disabled"}>${personalBrand() ? "I'm done, take me to my portal" : "Continue"}</button></div>
     ${errHtml}`,
 };
@@ -732,6 +746,8 @@ const WIRE = {
   questions: body => {
     const rerender = () => { if (current === "questions") { const y = window.scrollY; render(); window.scrollTo(0, y); } };
     wireMemo(body, rerender);
+    const toMemo = body.querySelector("[data-to-memo]");
+    if (toMemo) toMemo.onclick = () => body.querySelector(".memo-card").scrollIntoView({ behavior: "smooth", block: "start" });
     body.querySelector("[data-next]").onclick = async e => {
       if (!(OB && OB.voice_memo_path)) return;
       if (!personalBrand()) return next();   // then Inspiration
