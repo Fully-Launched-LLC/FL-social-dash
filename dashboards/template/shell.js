@@ -1630,7 +1630,7 @@ function onboardingSummary(o, clientFilms) {
     ["Invited", !!o.invited_at], ["Password", !!o.password_set_at],
     ["Brand", !!(o.brand && (o.brand.done || ["uploaded", "none", "create_for_me"].includes(o.brand.files)))],
     ["Voice memo", !!(o.voice_memo_path || o.voice_memo_sent_at || o.transcript)], ["Transcript added", !!o.transcript],
-    ["Footage", !!o.footage_done_at],
+    ["Inspiration", !!((o.brand && o.brand.style && o.brand.style.done) || o.footage_done_at)],
   ];
   return { label: steps.map(([l, ok]) => (ok ? "✓ " : "") + l).join(" · "), done: false, failed: o.docs_status === "failed" };
 }

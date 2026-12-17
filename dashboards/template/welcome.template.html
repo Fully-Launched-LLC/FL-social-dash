@@ -6,6 +6,33 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Welcome to your social dashboard</title>
 <style>/*__SHELL_CSS__*/</style>
+<style>
+/* Your brand's three parts, the brand-file drop spots and the questions'
+   note box (Tait, 2026-12-17). Here, not in shell.css: only /welcome uses them. */
+.wstep .ob-part h2 { font-size:19px; margin:0 0 4px; }
+.wstep .ob-part .ob-sub { margin:0 0 14px; }
+.wstep .ob-part label { font-size:14px; color:var(--ink); }
+html body.glass .welcome .wstep .ob-part label { color:rgba(255,255,255,.9); }
+.wstep .ob-or { font-size:14px; font-weight:600; margin:22px 0 10px; }
+.ob-kinds { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:12px; }
+.ob-kind .dropzone.dz-small { padding:16px 12px; margin-bottom:6px; }
+.ob-kind .dz-small .dz-title { font-size:15px; }
+.ob-kind .dz-small .dz-or { margin:4px 0 10px; font-size:12px; }
+.ob-kind .upload-row { padding:7px 9px; font-size:13px; }
+.ob-note { display:flex; gap:14px; align-items:flex-start; padding:18px 20px; margin:6px 0 20px; border-radius:20px;
+  border:1px solid rgba(220,199,161,.9); border-left:5px solid #C4AB82; background:linear-gradient(135deg, rgba(196,171,130,.38), rgba(196,171,130,.16));
+  box-shadow:inset 1px 1px 0 rgba(255,236,200,.35), 0 10px 26px rgba(0,0,0,.28); }
+.ob-note p { margin:0; font-size:16px; line-height:1.55; color:var(--ink); }
+html body.glass .welcome .ob-note p { color:#fff; }
+.ob-note p + p { margin-top:8px; }
+.ob-note-icon { flex:none; width:38px; height:38px; border-radius:50%; display:grid; place-items:center; background:#C4AB82; color:#04101f; }
+@media (max-width:560px) {
+  .ob-kinds { grid-template-columns:1fr 1fr; gap:8px; }
+  .ob-note { padding:14px 14px; }
+  .ob-note p { font-size:15px; }
+  .wnav button { flex:1 1 100%; }
+}
+</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js"></script>
 <script src="/supabase/config.js"></script>
@@ -31,11 +58,16 @@
 //   2. Then the steps, with tabs across the top. A step opens only once the
 //      one before it is done:
 //        Welcome      "about 30 minutes, come back any time" → Start
-//        Your brand   drag-and-drop brand files, or "I don't have any brand files"
-//        The questions  one page: the questions and a voice memo recorder
-//                     (record here, or upload a recording)
-//        Your footage drag-and-drop files or whole folders, and/or a Google
-//                     Drive folder link
+//        Your brand   footage (a Google Drive folder link, or upload files /
+//                     folders here), brand files with a drop spot for each
+//                     kind (logos, product photos, brand info, fonts,
+//                     colors), and their social links. All optional.
+//        The questions  one page: a note on how to answer, the questions and
+//                     a voice memo recorder (record here, or upload one)
+//        Inspiration  1 to 3 videos or accounts whose style they like, or
+//                     "Build it for me"; then their portal.
+//      (Tait, 2026-12-17, small-business consistent content: the old "Your
+//      footage" step moved into Your brand, and Inspiration is the last step.)
 //   3. Their portal, with a short walkthrough and a "bookmark this" pop-up
 //      (/clients/<slug>?tour=1).
 // Uploads go to the private 'onboarding' storage bucket under the client's
@@ -56,8 +88,20 @@ const RESET = params.get("mode") === "reset";
 const BUCKET = "onboarding";
 let ME = null, ROLE = null, CLIENT = null, OB = null;
 let current = null;
-// Files in flight or done this visit, per drop zone: { name, size, path, pct, status: "uploading"|"done"|"error", error }
-const UPLOADS = { brand: [], footage: [] };
+// Files in flight or done this visit, per drop zone: { name, size, path, kind, pct, status: "uploading"|"done"|"error", error }
+// Zones: "footage", "brand" (personal brands' voice documents) and one
+// "brand_<kind>" per kind of brand file on a business client's Your brand.
+const UPLOADS = {};
+const liveUploads = zone => UPLOADS[zone] || (UPLOADS[zone] = []);
+// The drop spots for brand files (Tait, 2026-12-17). Each file is stored at
+// <client_id>/brand/<kind>/… and saved in brand.uploads with its kind, so the
+// operator's Onboarding panel can group them.
+const BRAND_KINDS = [
+  ["logos", "Logos"], ["product_photos", "Product photos"], ["brand_info", "Information about your brand"],
+  ["fonts", "Fonts"], ["colors", "Colors"],
+];
+const brandKindOf = zone => zone.startsWith("brand_") ? zone.slice(6) : null;
+const isBrandZone = zone => zone === "brand" || !!brandKindOf(zone);
 let memo = { state: "none" };   // none | recording | recorded | uploading | error
 
 // A client who's already onboarded (social_clients.skip_onboarding,
@@ -82,11 +126,14 @@ function stepList() {
     { key: "style", label: "Your style" },
     { key: "questions", label: "The questions" },
   ];
+  // Business clients (Tait, 2026-12-17): footage now lives on Your brand,
+  // and the last step is Inspiration (the same "style" data as personal
+  // brands' Your style: brand.style = { links, notes, build_for_me, done }).
   return [
     { key: "welcome", label: "Welcome" },
     { key: "brand", label: "Your brand" },
     { key: "questions", label: "The questions" },
-    { key: "footage", label: "Your footage" },
+    { key: "style", label: "Inspiration" },
   ];
 }
 const brandOf = () => (OB && OB.brand) || {};
@@ -95,9 +142,10 @@ function isDone(key) {
   const o = OB || {}, b = brandOf();
   return {
     password: !!o.password_set_at,
-    welcome: !!(o.started_at || b.done || ["uploaded", "none"].includes(b.files) || o.voice_memo_path || o.footage_done_at),
+    welcome: !!(o.started_at || b.done || ["uploaded", "none"].includes(b.files) || o.voice_memo_path || o.footage_done_at || o.completed_at),
     brand: !!(b.done || ["uploaded", "none"].includes(b.files)),
-    style: !!(b.style && b.style.done),
+    // Someone who finished the older steps (with Your footage) is done here too.
+    style: !!((b.style && b.style.done) || o.completed_at),
     questions: !!o.voice_memo_path,
     footage: !!o.footage_done_at,
   }[key];
@@ -163,23 +211,30 @@ const uploadFile = async (path, file, onProgress) => {
   if (PREVIEW()) { for (const pct of [30, 70, 100]) { onProgress && onProgress(pct); await new Promise(r => setTimeout(r, 150)); } return path; }
   return uploadToBucket(BUCKET, path, file, onProgress);
 };
-const uploading = () => UPLOADS.brand.concat(UPLOADS.footage).some(u => u.status === "uploading") || memo.state === "uploading";
+const uploading = () => Object.values(UPLOADS).some(list => list.some(u => u.status === "uploading")) || memo.state === "uploading";
 window.addEventListener("beforeunload", e => { if (uploading()) { e.preventDefault(); e.returnValue = ""; } });
 
 // A drop zone: drag and drop files (or folders, where allowed), or choose them.
-function dropzoneHtml(zone, { folders }) {
-  return `<div class="dropzone" data-zone="${zone}" tabindex="0">
+function dropzoneHtml(zone, { folders, small, title }) {
+  return `<div class="dropzone${small ? " dz-small" : ""}" data-zone="${zone}" tabindex="0">
     <input type="file" multiple hidden data-pick>
     ${folders ? `<input type="file" multiple webkitdirectory directory hidden data-pick-folder>` : ""}
-    <div class="dz-title">Drag and drop ${folders ? "files or folders" : "your files"} here</div>
-    <div class="dz-or">or</div>
-    <div class="dz-buttons"><button type="button" class="primary" data-choose>Choose files</button>${folders ? `<button type="button" data-choose-folder>Choose a folder</button>` : ""}</div>
+    <div class="dz-title">${title ? escapeHtml(title) : `Drag and drop ${folders ? "files or folders" : "your files"} here`}</div>
+    ${small ? `<div class="dz-or">Drag files here, or</div>` : `<div class="dz-or">or</div>`}
+    <div class="dz-buttons"><button type="button" class="${small ? "" : "primary"}" data-choose>Choose files</button>${folders ? `<button type="button" data-choose-folder>Choose a folder</button>` : ""}</div>
   </div>
   <div class="upload-list" data-list="${zone}"></div>`;
 }
+// What's saved for a zone: footage files, or brand files (all of them for
+// the voice step's "brand" zone, one kind for a "brand_<kind>" spot).
+function savedFor(zone) {
+  if (zone === "footage") return footageOf().files || [];
+  const all = brandOf().uploads || [], kind = brandKindOf(zone);
+  return kind ? all.filter(f => f.kind === kind) : all;
+}
 function uploadListHtml(zone) {
-  const saved = (zone === "brand" ? brandOf().uploads : footageOf().files) || [];
-  const live = UPLOADS[zone];
+  const saved = savedFor(zone);
+  const live = liveUploads(zone);
   const livePaths = new Set(live.map(u => u.path));
   const rows = saved.filter(f => !livePaths.has(f.path)).map(f => ({ ...f, status: "done" })).concat(live);
   if (!rows.length) return "";
@@ -190,10 +245,18 @@ function uploadListHtml(zone) {
   </div>`).join("");
 }
 const doneUploads = zone => {
-  const saved = (zone === "brand" ? brandOf().uploads : footageOf().files) || [];
+  const saved = savedFor(zone);
   const seen = new Set(saved.map(f => f.path));
-  return saved.concat(UPLOADS[zone].filter(u => u.status === "done" && !seen.has(u.path)).map(({ name, size, path }) => ({ name, size, path })));
+  return saved.concat(liveUploads(zone).filter(u => u.status === "done" && !seen.has(u.path)).map(({ name, size, path, kind }) => kind ? { name, size, path, kind } : { name, size, path }));
 };
+// Every brand file, saved or landed this visit, from every brand drop spot.
+function allBrandUploads() {
+  const saved = brandOf().uploads || [], seen = new Set(saved.map(f => f.path));
+  const landed = Object.keys(UPLOADS).filter(isBrandZone).flatMap(z => UPLOADS[z])
+    .filter(u => u.status === "done" && !seen.has(u.path))
+    .map(({ name, size, path, kind }) => kind ? { name, size, path, kind } : { name, size, path });
+  return saved.concat(landed);
+}
 // Folders dropped on the zone: walk them for their files, keeping the folder path.
 async function filesFromDrop(dt) {
   const items = Array.from(dt.items || []).map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
@@ -211,11 +274,14 @@ async function filesFromDrop(dt) {
 // Upload a list of { file, rel } into a zone, one or two at a time.
 async function handleFiles(zone, list, rerender) {
   if (!list.length) return;
-  const batch = Date.now();
+  const batch = Date.now(), kind = brandKindOf(zone);
   const jobs = list.filter(x => x.file && x.file.size >= 0).map(({ file, rel }) => {
     const u = { name: rel || file.name, size: file.size, pct: 0, status: "uploading",
-      path: `${CLIENT.id}/${zone}/${zone === "footage" ? batch + "/" + safeName(rel || file.name) : batch + "-" + safeName(file.name)}` };
-    UPLOADS[zone].push(u);
+      path: zone === "footage" ? `${CLIENT.id}/footage/${batch}/${safeName(rel || file.name)}`
+        : kind ? `${CLIENT.id}/brand/${kind}/${batch}-${safeName(file.name)}`
+        : `${CLIENT.id}/brand/${batch}-${safeName(file.name)}` };
+    if (kind) u.kind = kind;
+    liveUploads(zone).push(u);
     return { u, file };
   });
   rerender();
@@ -224,7 +290,7 @@ async function handleFiles(zone, list, rerender) {
       await uploadFile(u.path, file, pct => { u.pct = pct; const bar = document.querySelector(`[data-list="${zone}"]`); if (bar) bar.innerHTML = uploadListHtml(zone); });
       u.status = "done";
       // Save as each file lands, so nothing is lost if they leave.
-      if (zone === "brand") await save("brand", { ...brandOf(), uploads: doneUploads("brand") });
+      if (isBrandZone(zone)) await save("brand", { ...brandOf(), uploads: allBrandUploads() });
       else await save("footage", { ...footageOf(), files: doneUploads("footage"), done: false });
     } catch (e) { u.status = "error"; u.error = e.message || String(e); }
     rerender();
@@ -337,23 +403,14 @@ const STEPS = {
       ${errHtml}
     </div>`,
 
-  brand: () => {
-    if (personalBrand()) return voiceStepHtml();
-    const has = doneUploads("brand").length > 0;
-    return `
-    <h1>Your brand</h1>
-    <p class="lead">Upload any brand documents that you have.</p>
-    ${dropzoneHtml("brand", { folders: false })}
-    <div class="wnav"><button type="button" data-none>I don't have any brand files</button>
-      <button type="button" class="primary" data-next ${has && !uploading() ? "" : "disabled"}>I've uploaded my brand files, continue</button></div>
-    ${errHtml}`;
-  },
+  brand: () => personalBrand() ? voiceStepHtml() : brandStepHtml(),
 
   // Your style (personal brands; Tait, 2026-11-05): content they like, "an
   // account or some example reels", or "Build my style for me and skip".
   // Saved with the brand step as brand.style = { links, notes, build_for_me, done }.
   style: () => {
     const st = brandOf().style || {};
+    if (!personalBrand()) return inspirationHtml(st);
     return `
     <h1>Your style</h1>
     <p class="lead">Show us content you like. Drop an account or a few example reels that match the style you want for your personal brand.</p>
@@ -368,28 +425,92 @@ const STEPS = {
 
   questions: () => `
     <h1>The questions</h1>
-    <p class="lead">Read the questions, then answer them in one voice memo at the bottom of this page. Talk the way you'd explain it to a friend.</p>
+    <div class="ob-note" role="note"><div class="ob-note-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/></svg></div><div>
+      <p><b>Read the questions, then answer them in one voice memo at the bottom of this page.</b> Talk the way you'd explain it to a friend.</p>
+      <p>Don't feel the need to answer all the questions, but the more information, the better.</p></div></div>
     <div class="card">${questionsFor(CLIENT).map(s => `<div class="qsec"><h3>${escapeHtml(s.section)}</h3>${s.note ? `<p class="meta qnote">${escapeHtml(s.note)}</p>` : ""}<ol class="doc-body" style="margin:0 0 6px">${s.items.map(it => `
       <li class="qitem${it.story ? " story" : ""}"><div class="q">${it.story ? `<span class="badge qstory">Story</span> ` : ""}${escapeHtml(it.q)}</div></li>`).join("")}</ol></div>`).join("")}</div>
     <div class="card memo-card"><h2>Your voice memo</h2><div data-memo>${memoHtml()}</div></div>
     <div class="wnav"><span></span><button type="button" class="primary" data-next ${OB && OB.voice_memo_path && memo.state !== "uploading" ? "" : "disabled"}>${personalBrand() ? "I'm done, take me to my portal" : "Continue"}</button></div>
     ${errHtml}`,
-
-  footage: () => {
-    const f = footageOf();
-    const ready = doneUploads("footage").length > 0 || !!String(f.drive_link || "").trim();
-    return `
-    <h1>Your footage</h1>
-    <p class="lead">Upload all of your existing footage. Drop in files or whole folders. Everything is saved at full quality.</p>
-    ${dropzoneHtml("footage", { folders: true })}
-    <div class="card"><label for="driveLink">Or share a Google Drive folder</label>
-      <input type="text" id="driveLink" placeholder="Paste the link to your Google Drive folder" value="${escapeHtml(f.drive_link || "")}">
-      <div class="meta" style="margin-top:6px">Set the folder to "Anyone with the link can view" so we can open it.</div></div>
-    <div class="wnav"><button type="button" data-none>I don't have any footage</button>
-      <button type="button" class="primary" data-next ${ready && !uploading() ? "" : "disabled"}>I'm done, take me to my portal</button></div>
-    ${errHtml}`;
-  },
 };
+
+// "Your brand" for a business client (Tait, 2026-12-17): three parts, all
+// optional. Footage: a Google Drive folder link, or upload it here (the old
+// Your footage step's uploader; saved in the footage step as before). Brand
+// files: one drop spot per kind. Social links: Instagram, Facebook, TikTok.
+// Saved in the brand step: { files, uploads (each with its kind), socials, done }.
+const SOCIALS = [["instagram", "Instagram", "https://www.instagram.com/yourbusiness"], ["facebook", "Facebook", "https://www.facebook.com/yourbusiness"], ["tiktok", "TikTok", "https://www.tiktok.com/@yourbusiness"]];
+// What they've typed this visit, kept across re-renders (each upload re-renders).
+let BRAND_FORM = null;
+function brandForm() {
+  if (!BRAND_FORM) {
+    const so = brandOf().socials || {};
+    BRAND_FORM = { drive_link: footageOf().drive_link || "", instagram: so.instagram || "", facebook: so.facebook || "", tiktok: so.tiktok || "" };
+  }
+  return BRAND_FORM;
+}
+function brandStepHtml() {
+  const f = brandForm();
+  return `
+    <h1>Your brand</h1>
+    <p class="lead">Add what you have. Everything here is optional, and you can come back and add more later.</p>
+    <div class="card ob-part">
+      <h2>Your footage</h2>
+      <label for="driveLink">Please upload all of your footage to a Google Drive folder and drop the link for the folder here.</label>
+      <input type="text" id="driveLink" inputmode="url" autocomplete="off" placeholder="Paste the link to your Google Drive folder" value="${escapeHtml(f.drive_link)}">
+      <div class="meta" style="margin-top:6px">Set the folder to "Anyone with the link can view" so we can open it.</div>
+      <h3 class="ob-or">Prefer to send it straight to us? Upload it here</h3>
+      ${dropzoneHtml("footage", { folders: true })}
+    </div>
+    <div class="card ob-part">
+      <h2>Your brand files</h2>
+      <p class="meta ob-sub">Upload any documents you have related to your brand.</p>
+      <div class="ob-kinds">${BRAND_KINDS.map(([kind, label]) => `<div class="ob-kind">${dropzoneHtml("brand_" + kind, { folders: false, small: true, title: label })}</div>`).join("")}</div>
+    </div>
+    <div class="card ob-part">
+      <h2>Your social media</h2>
+      <p class="meta ob-sub">Paste a link or your @name for any you have.</p>
+      ${SOCIALS.map(([key, label, ph]) => `<label for="so_${key}">${label}</label>
+      <input type="text" id="so_${key}" data-social="${key}" autocomplete="off" placeholder="${ph}" value="${escapeHtml(f[key])}">`).join("")}
+    </div>
+    <div class="wnav"><button type="button" data-none>I don't have any of these</button>
+      <button type="button" class="primary" data-next disabled>Continue</button></div>
+    ${errHtml}`;
+}
+// Something to go on: an upload, the Drive link or a social link.
+function brandHasSomething() {
+  const f = brandForm();
+  return allBrandUploads().length > 0 || doneUploads("footage").length > 0 || [f.drive_link, f.instagram, f.facebook, f.tiktok].some(v => String(v || "").trim());
+}
+function refreshBrandButtons(body) {
+  const has = brandHasSomething(), busy = uploading();
+  const goBtn = body.querySelector("[data-next]"), none = body.querySelector("[data-none]");
+  if (goBtn) goBtn.disabled = busy || !has;
+  if (none) none.disabled = busy || has;
+}
+
+// Inspiration, the last step for a business client (Tait, 2026-12-17): the
+// same data as personal brands' Your style (brand.style).
+function inspirationHtml(st) {
+  return `
+    <h1>Inspiration</h1>
+    <p class="lead">Paste 1 to 3 videos or accounts whose style you like.</p>
+    <div class="card"><label for="styleLinks">Videos or accounts you like</label>
+      <textarea id="styleLinks" rows="4" placeholder="One per line: a link to a reel, TikTok or YouTube video, or @an_account">${escapeHtml((st.links || []).join("\n"))}</textarea>
+      <label for="styleNotes" style="margin-top:12px;display:block">What do you like about them? <span class="meta">(optional)</span></label>
+      <textarea id="styleNotes" rows="3" placeholder="The editing, the energy, how they talk to camera, the captions…">${escapeHtml(st.notes || "")}</textarea></div>
+    <div class="wnav"><button type="button" data-none>I don't have any inspiration. Build it for me.</button>
+      <button type="button" class="primary" data-next disabled>I'm done, take me to my portal</button></div>
+    ${errHtml}`;
+}
+// The last step: onboarding is done, then their portal and its walkthrough.
+async function finishOnboarding() {
+  const r = ROLE === "operator" ? { error: null } : await save("done");
+  if (r.error) return r;
+  location.href = "/clients/" + encodeURIComponent(CLIENT.slug) + "?tour=1";
+  return r;
+}
 
 // "Your voice" (personal brands, 041): at least three documents in their
 // own words, or their LinkedIn with the box ticked. Saved in the brand step
@@ -452,13 +573,16 @@ const WIRE = {
     const links = body.querySelector("#styleLinks"), goBtn = body.querySelector("[data-next]");
     const refresh = () => { goBtn.disabled = !styleLinksFrom(links.value).length; };
     links.oninput = refresh; refresh();
+    const last = stepList().slice(-1)[0].key === "style";   // Inspiration, for a business client
     const finish = buildForMe => async () => {
       setErr(body, "");
       body.querySelectorAll(".wnav button").forEach(b => b.disabled = true);
       const style = buildForMe ? { build_for_me: true, links: [], notes: "", done: true }
         : { build_for_me: false, links: styleLinksFrom(links.value), notes: body.querySelector("#styleNotes").value.trim(), done: true };
-      const r = await save("brand", { ...brandOf(), style });
+      let r = await save("brand", { ...brandOf(), style });
+      if (!r.error && last) r = await finishOnboarding();
       if (r.error) { refresh(); body.querySelector("[data-none]").disabled = false; return setErr(body, r.error.message); }
+      if (last) return;
       goBtn.disabled = false;
       next();
     };
@@ -504,59 +628,43 @@ const WIRE = {
   },
   brand: body => {
     if (personalBrand()) return wireVoice(body);
-    const rerender = () => { if (current === "brand") render(); };
-    wireDropzone(body, "brand", rerender);
-    body.querySelector('[data-list="brand"]').innerHTML = uploadListHtml("brand");
-    const finish = files => async () => {
+    const rerender = () => { if (current === "brand") { const y = window.scrollY; render(); window.scrollTo(0, y); } };
+    const zones = ["footage"].concat(BRAND_KINDS.map(([k]) => "brand_" + k));
+    zones.forEach(z => { wireDropzone(body, z, rerender); body.querySelector(`[data-list="${z}"]`).innerHTML = uploadListHtml(z); });
+    const form = brandForm();
+    body.querySelector("#driveLink").oninput = e => { form.drive_link = e.target.value; refreshBrandButtons(body); };
+    body.querySelectorAll("[data-social]").forEach(i => i.oninput = () => { form[i.dataset.social] = i.value; refreshBrandButtons(body); });
+    refreshBrandButtons(body);
+    const finish = none => async () => {
       setErr(body, "");
-      const r = await save("brand", { files, uploads: doneUploads("brand"), done: true });
-      if (r.error) return setErr(body, r.error.message);
+      if (uploading()) return;
+      const btns = body.querySelectorAll(".wnav button"); btns.forEach(b => b.disabled = true);
+      const uploads = allBrandUploads(), files = doneUploads("footage");
+      const drive_link = String(form.drive_link || "").trim();
+      const socials = {};
+      SOCIALS.forEach(([k]) => { const v = String(form[k] || "").trim(); if (v) socials[k] = v; });
+      // Footage keeps its own place (the footage step), as the old Your footage step saved it.
+      let r = await save("footage", { ...footageOf(), drive_link, files, none: !drive_link && !files.length, done: true });
+      if (!r.error) r = await save("brand", { ...brandOf(), files: uploads.length ? "uploaded" : "none", uploads, socials, done: true });
+      if (r.error) { refreshBrandButtons(body); return setErr(body, r.error.message); }
       next();
     };
-    body.querySelector("[data-none]").onclick = finish("none");
-    body.querySelector("[data-next]").onclick = finish("uploaded");
+    body.querySelector("[data-none]").onclick = finish(true);
+    body.querySelector("[data-next]").onclick = finish(false);
   },
   questions: body => {
     const rerender = () => { if (current === "questions") { const y = window.scrollY; render(); window.scrollTo(0, y); } };
     wireMemo(body, rerender);
     body.querySelector("[data-next]").onclick = async e => {
       if (!(OB && OB.voice_memo_path)) return;
-      if (!personalBrand()) return next();
-      // Personal brands (041): no footage step; straight to the portal and its walkthrough.
+      if (!personalBrand()) return next();   // then Inspiration
+      // Personal brands (041): the questions are last; straight to the portal and its walkthrough.
       e.target.disabled = true;
-      const r = ROLE === "operator" ? { error: null } : await save("done");
+      const r = await finishOnboarding();
       if (r.error) { e.target.disabled = false; return setErr(body, r.error.message); }
-      location.href = "/clients/" + encodeURIComponent(CLIENT.slug) + "?tour=1";
     };
-  },
-  footage: body => {
-    const rerender = () => {
-      if (current !== "footage") return;
-      const link = body.querySelector("#driveLink"), keep = link ? link.value : null;
-      render();
-      if (keep !== null) document.querySelector("#driveLink").value = keep;
-      refreshFootageButton(document.getElementById("stepBody"));
-    };
-    wireDropzone(body, "footage", rerender);
-    body.querySelector('[data-list="footage"]').innerHTML = uploadListHtml("footage");
-    body.querySelector("#driveLink").oninput = () => refreshFootageButton(body);
-    const finish = none => async () => {
-      setErr(body, "");
-      const btns = body.querySelectorAll(".wnav button"); btns.forEach(b => b.disabled = true);
-      const drive_link = none ? "" : body.querySelector("#driveLink").value.trim();
-      let r = await save("footage", { drive_link, files: doneUploads("footage"), none: !!none, done: true });
-      if (!r.error) r = await save("done");
-      if (r.error) { btns.forEach(b => b.disabled = false); return setErr(body, r.error.message); }
-      location.href = "/clients/" + encodeURIComponent(CLIENT.slug) + "?tour=1";
-    };
-    body.querySelector("[data-none]").onclick = finish(true);
-    body.querySelector("[data-next]").onclick = finish(false);
   },
 };
-function refreshFootageButton(body) {
-  const btn = body.querySelector("[data-next]"), link = body.querySelector("#driveLink");
-  if (btn) btn.disabled = uploading() || !(doneUploads("footage").length || (link && link.value.trim()));
-}
 
 // ---------- who's here ----------
 async function refresh() {
