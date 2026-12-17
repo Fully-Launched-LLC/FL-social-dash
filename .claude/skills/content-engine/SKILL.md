@@ -5,6 +5,14 @@ description: Pair Tait's own ideas (the ideas database, from his voice memos) wi
 
 # content-engine
 
+> **Small local businesses (Tait, 2026-12-17): use `small-biz-plan`
+> instead.** Their goal is consistency, not virality: 2 talking heads, 2
+> B-roll and 2 carousels a week, scripts in the owner's own words, client
+> ideas first. For them the frameworks, outlier formats and retention rules
+> below are optional packaging tools, never the goal, and every idea needs
+> an example video to copy or (talking heads) a question to answer. This
+> skill stays as written for the personal brands and Tait's own content.
+
 Tait's version of `tasteful-content`: everything in its section 1 (the
 inviolable rules: the artifact is the source, the founder's voice wins, no
 em dashes, no "It's not X, it's Y", no AI words, no fabricated proof) and
