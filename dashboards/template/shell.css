@@ -1197,10 +1197,23 @@ html body.glass .welcome .steps:empty { display:none; }
 .film-when { margin:2px 0 8px; padding:8px 12px; border-radius:10px; border:1px solid #C4AB82; }
 .shot-list { margin:2px 0 6px; padding-left:22px; font-size:.92rem; line-height:1.55; }
 .shot-list li { margin-bottom:3px; }
+/* This month's B-roll overview (round 2): one tick list above the B-roll cards. */
+.broll-overview { padding:14px 18px; margin:4px 0 14px; border-color:#C4AB82; }
+.bo-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+.bo-head h4 { margin:0; font-size:1rem; }
+.bo-group { margin-top:10px; }
+.bo-place { font-size:.72rem; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--sub); margin-bottom:4px; }
+.bo-line { display:flex; gap:10px; align-items:flex-start; padding:6px 0; border-top:1px solid var(--line); cursor:pointer; font-size:.93rem; line-height:1.45; }
+.bo-line input { width:18px; height:18px; margin:2px 0 0; flex:none; accent-color:#C4AB82; }
+.bo-line.done .bo-text { text-decoration:line-through; opacity:.6; }
+.bo-for { display:block; font-size:.78rem; color:var(--sub); }
+.film-tips { margin-top:2px; }
 /* Ready to Post */
 .how-to-post { padding:14px 18px; margin-bottom:14px; }
 .how-to-post summary { cursor:pointer; }
 .how-steps { margin:10px 0 4px; padding-left:22px; line-height:1.6; font-size:.93rem; }
+.how-setup { margin:10px 0 4px; padding:10px 12px; border-radius:12px; border:1px solid #C4AB82; font-size:.93rem; line-height:1.55; }
+.how-setup p { margin:4px 0 0; }
 .how-schedule { margin-top:8px; }
 .how-schedule summary { font-weight:600; font-size:.92rem; }
 .cap-head { display:block; font-size:.72rem; text-transform:uppercase; color:var(--sub); margin:12px 0 6px; }

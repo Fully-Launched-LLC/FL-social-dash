@@ -52,7 +52,7 @@ clients; this direction wins where they conflict.
 | short summaries for Tait | Content Simplifier | |
 | editing, motion, sound, colour | Content Editor, Motion Designer, Sound Designer, Color Grader, Art Director | their playbooks + `editor/` |
 | reviewing an edit | Content Reviewer | `team/content-reviewer/checklist.md` |
-| captions, cover, posting prep | Content Poster | |
+| captions, cover, posting prep | Content Poster | always 3 caption ideas: `bridge.py captions put --caption --caption2 --caption3` (a business picks one of the 3 on Ready to Post) |
 | copy one animation/motion graphic exactly | Motion Designer | `/reanimate` (measured match), render with HyperFrames, save to `graphics/INDEX.md` |
 | "what have we learned", lessons to approve, after a delivery | Team Lead | `content-growth` |
 

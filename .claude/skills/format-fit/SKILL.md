@@ -27,7 +27,9 @@ actually film every month, in about 2 hours.
    - Where they work, and whether they're happy to show it
    - Anything they never want to show or talk about
 2. Onboarding (`bridge.py client get --client <slug>`): social links, their
-   inspiration step (1 to 3 videos or accounts, or "build it for me"),
+   inspiration step (`brand.style`: `links`, and from 2026-12-17 `items`
+   = each link with what they like about it, plus `notes` = what they like
+   in their own words; or "build it for me"),
    product photos and footage they uploaded.
 3. Their own past posts if the links are public (what they already film
    comfortably). Look, don't scrape on a schedule (principle 5).

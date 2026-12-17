@@ -786,22 +786,30 @@ they can stop and come back:
    parts: footage (a Google Drive folder link, "Set the folder to Anyone
    with the link can view", or "Prefer to send it straight to us? Upload it
    here": files or whole folders, saved in the `footage` step as before),
-   brand files ("Upload any documents you have related to your brand", one
-   drop spot each for logos, product photos, information about the brand,
-   fonts, colors; stored at `<client_id>/brand/<kind>/…` and in
-   `brand.uploads` with their `kind`), and Instagram / Facebook / TikTok
+   brand files (round 2, same day: ONE big drop box, drag and drop or
+   **Upload files**, under "Drop in anything about your brand: logos,
+   product photos, information about your brand, fonts and colors.";
+   stored at `<client_id>/brand/…` and in `brand.uploads`, no kind; files
+   from the earlier one-spot-per-kind version keep their `kind` and still
+   show), and Instagram / Facebook / TikTok
    links (`brand.socials`); **Continue** once anything is added, or "I don't
-   have any of these" → **The questions** (a gold note box on top: read the
-   questions, answer in one voice memo, talk like you'd explain it to a
-   friend, you don't need to answer them all; the client's own list,
+   have any of these" → **The questions** (a gold note box on top: "Start
+   with the voice memo below: tap Record, then scroll through the questions
+   and answer them", talk like you'd explain it to a friend, you don't need
+   to answer them all; then the **voice memo box right under it** (record in
+   the browser, or upload a recording; while recording a small glass bar
+   stays fixed at the bottom of the screen with "Recording 4:32" and
+   **Stop**, `#recBar`), then the questions: the client's own list,
    `social_clients.onboarding_questions`, or the standard 30 in
    `ONBOARDING_QUESTIONS` in shell.js; `[story]` prompts marked "Story";
-   `questionsFor()`; and a voice memo recorder on the same page: record in the
-   browser, or upload a recording) → **Inspiration** ("Paste 1 to 3 videos
-   or accounts whose style you like", or "I don't have any inspiration.
-   Build it for me."; the same `brand.style = { links, notes, build_for_me,
-   done }` as personal brands' Your style) with **I'm done, take me to my
-   portal**. The old **Your footage** step is gone; someone who stopped
+   `questionsFor()`) → **Inspiration** (round 2: 3 spots to start, each a
+   link box "Paste a link to a video or account you like" and a small "What
+   do you like about it?" box, **+ Add another**, then "Or just tell us
+   what you like" in words; the finish button needs a link or the words; or
+   "I don't have any inspiration. Build it for me."; saved as `brand.style
+   = { links, items: [{ link, note }], notes, build_for_me, done }`, where
+   `links` and `notes` keep the shape personal brands' Your style still
+   uses) with **I'm done, take me to my portal**. The old **Your footage** step is gone; someone who stopped
    after the questions on the older steps lands on Inspiration. No
    migration (all in the existing `brand` / `footage` JSON).
 3. Their portal, `/clients/<slug>?tour=1`: a walkthrough (`startTour` in
@@ -826,9 +834,10 @@ Uploads (migration 010) go to the private `onboarding` storage bucket,
 client can only add to and read their own folder; operators read all.
 Files are sent as they are (full quality); anything over 6 MB goes as a
 resumable upload (tus, 6 MB pieces). Clients → **Onboarding** on the
-operator dashboard lists the brand files (grouped by kind; older uploads
-without a kind under "Other brand files") and footage as links, their
-social links, their Inspiration, plays the voice memo with a download
+operator dashboard lists the brand files (files with a kind grouped by it,
+the rest under "Other brand files") and footage as links, their
+social links, their Inspiration (each link with what they like about it,
+then their own words), plays the voice memo with a download
 button, and shows the Drive link. The progress bar's last step is
 Inspiration (or the older Footage step).
 
@@ -1283,6 +1292,23 @@ card fields** (`editor_brief`, keep the exact names):
   <day>, when it happens".
 - `exampleUrl` (as before) shows as **Watch the example**.
 
+Round 2 (Tait, 2026-12-17): To Film opens with **Film at the best
+quality**, a collapsible box like How to post (open until they close it
+once, remembered in the browser): 4K (iPhone Settings → Camera → Record
+Video → 4K at 30 fps; Android camera settings → Video size → UHD / 4K),
+window light beside or in front, never behind, overhead lights off, selfie
+camera at eye level for talking heads, wipe the lens and a quiet spot.
+Under the first **B-roll** heading, before the cards, **This month's
+B-roll: capture these whenever you're working** (`brollOverviewEl`): every
+clip from this month's B-roll and event cards (`brollShots`) plus the
+photo cards' photos, grouped by place (`filmGroup`, else "In your
+workshop" / "At the market"; photos always "Photos to take"), the same
+clip on several cards merged into one line (case, punctuation and "(5
+sec)" ignored) with the videos it's for, and a tick box per line (kept in
+localStorage per client, place and line; no migration). "This month" =
+cards still to film whose film-by (or event) day is before the 1st of the
+month after next, or unset. The cards below are unchanged.
+
 **To Review**: ideas we'll make waiting for their OK, LinkedIn posts, and
 finished videos to approve, finished first (the review window, below),
 then the **Opt out of reviewing** box. The client's approve button is
@@ -1290,15 +1316,20 @@ then the **Opt out of reviewing** box. The client's approve button is
 
 **Ready to Post** (the client posts their own videos): every approved
 video (`ready_to_post`), soonest post date first, with **Watch the video**,
-**Download** (its latest review copy as "<title>.mp4"), **Pick a caption**
-(the operator's `caption` first, then the AI's ideas from
-`editor_brief.captionDraft.captions`, from `bridge.py captions put
---caption2`), each with **Use this caption** (picks it and copies it) and
-**Copy**, and **Mark posted**. Above them, a short, collapsible **How to
-post a video on Instagram** with a nested **How to schedule a post for
+**Download** (its latest review copy as "<title>.mp4"), up to **3 caption
+ideas** (round 2: the operator's `caption` first, then the AI's ideas from
+`editor_brief.captionDraft.captions`, then `captionDraft.caption`, no
+repeats; the AI always writes 3 with `bridge.py captions put --caption
+--caption2 --caption3`), each with only **Copy** (no Use this caption, no
+text box), and **Mark posted**. Above them, a short, collapsible **How to
+post a video on Instagram**: a one-time setup first (Instagram Profile →
+☰ menu → Settings and activity → Data usage and media quality → Upload at
+highest quality), then Download ("On a computer, AirDrop it to your
+phone"), +, Reel, "Pick one of the 3 captions below, tap Copy, and paste
+it in", Share, Mark posted; with a nested **How to schedule a post for
 later** (Instagram's More options → Schedule, or Meta Business Suite →
 Planner). Mark posted is the client action `mark_posted` (ready_to_post →
-posted, migration 047); the caption they picked is kept in
+posted, migration 047); the caption they last copied (if any) is kept in
 `editor_brief.postedCaption` with `postedAt` / `postedBy`, and the
 `caption` column stays the operator's. Before 047 is run the button says
 it isn't switched on yet. LinkedIn posts show Copy the post / Download
