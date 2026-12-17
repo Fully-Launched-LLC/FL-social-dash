@@ -87,6 +87,11 @@ def main():
     shutil.copytree(TEMPLATE_DIR / "motion", DIST_DIR / "assets" / "motion", dirs_exist_ok=True)
     print("built dashboards/dist/assets/motion/")
 
+    # The practice video the client portal's walkthrough plays in its review
+    # window (Tait, 2026-12-17): 12 s, self-made with ffmpeg, about 100 KB.
+    shutil.copytree(TEMPLATE_DIR / "sample", DIST_DIR / "assets" / "sample", dirs_exist_ok=True)
+    print("built dashboards/dist/assets/sample/")
+
     # Example carousel slides shown in the carousel guide (migration 022).
     examples = TEMPLATE_DIR / "carousel-examples"
     if examples.is_dir():

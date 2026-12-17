@@ -443,6 +443,9 @@ fully-social-os/
                                Posting plan's target; Grad Gig 5), 043
                                (post_time on cards and clients,
                                post_timezone: "Post this now" reminders),
+                               047 (the client portal's five tabs:
+                               the client's mark_posted, a note on a
+                               dropped video, ideas for every client)
                                048 (small-business mix: posts_per_week
                                counts videos; Azady Soap 7 -> 4)
     crm/                       013_team_only_access.sql: the CRM's team-only
@@ -655,7 +658,8 @@ leaves Edit review or Client final review, so each cut starts a clean round
 and the editor's **Watch with the comments** shows the last batch sent. The
 client: **Review the video** → notes → **Send N changes to the editor**
 (request_revisions, its note listing every note as "0:12  text", so the
-editor's Revisions needed box shows them) or **Approve for posting**. Tait
+editor's Revisions needed box shows them) or **Approve video** (the client's
+button, renamed 2026-12-17 from "Approve for posting"). Tait
 at Edit review: **Review & comment** → **Send N changes to the editor**
 (`editor_brief.revisions`, never shown to the client) or **Approve & add
 captions**.
@@ -880,7 +884,8 @@ operator's client form) turns on three things:
   panel shows it under "Their voice". Your style (`brand.style = { links,
   notes, build_for_me, done }`): accounts (@handle) or reels they like, or
   "Build my style for me and skip"; shown under "Their style".
-- **Idea Drop** tab on the portal (Tait, 2026-12-14: just a place to drop
+- **Idea Drop** tab on the portal (since 2026-12-17 the **Ideas** tab, for
+  every client; see Client portal below. Kept here for history. Tait, 2026-12-14: just a place to drop
   a video; it replaced the old Random Video Dump tab and the old write-an-idea
   form): each video dropped goes into the `footage` bucket at
   `<client>/random/`, then `social_client_random_video(name, path)` makes its
@@ -1229,26 +1234,102 @@ are raised (white offset shadows). On phones the sidebar becomes a top bar.
 
 ### Client portal — `/clients/<slug>`
 
-One shared file; the slug comes from the URL. Three pages: **To Do**,
-**Content Calendar** and **Documents** (just their moodboard, 2026-10-22) (Tait, 2026-10-15: "a super simple view where they
-only see the things they need to do"). No footage folder link and no
-Google Drive for clients. An operator viewing the portal also gets a
-**Documents** page: every document for that client, Team only ones marked,
-and the ones built from the voice memo. Only operators and editors can
-read client documents (migration 019): a client's login can't read
-`social_client_documents`, `social_client_generated_docs` or
-`social_drive_folder_links` (whose row also holds the brand guidelines,
-important documents and other document links). The portal gets just the
-raw footage and finished video folders from
-`social_client_footage_folders()`.
+One shared file; the slug comes from the URL. **Five tabs on the left**
+(Tait, 2026-12-17, for the small local businesses the service is now sold
+to: film the whole month in about 2 hours, review it in about 2 hours,
+fewest clicks; "To Do", its inner tabs and the Moodboard are gone): **To
+Film**, **To Review**, **Ready to Post**, **Ideas**, **Content Calendar**.
+Each shows a count on its right, "0" when nothing is waiting (To Film,
+To Review and Ready to Post light up gold when they have something; Ideas
+counts ideas and dropped videos still being worked on; Content Calendar
+counts posts in the next 7 days). The portal opens on the first of To Film
+/ To Review with something waiting, else To Film. On phones the sidebar is
+a top bar as before. The "Finish setting up" card sits above every tab. No
+footage folder link and no Google Drive for clients. An operator viewing
+the portal sees the same five tabs plus a **Documents** page: every
+document for that client, Team only ones marked, and the ones built from
+the voice memo. Only operators and editors can read client documents
+(migration 019): a client's login can't read `social_client_documents`,
+`social_client_generated_docs` or `social_drive_folder_links` (whose row
+also holds the brand guidelines, important documents and other document
+links). The portal gets just the raw footage and finished video folders
+from `social_client_footage_folders()`. The Moodboard is no longer on the
+portal for anyone (045's `hide_moodboard` no longer changes anything);
+the operator keeps each client's board on the operator dashboard.
 
-**To Do** is two tabs and nothing else: **To film** (videos the client
-films, grouped by category with a filter row, remembered per browser;
-Tait, 2026-10-02) and **To review** (we-film ideas to approve or suggest
-changes on, and finished videos to approve, finished first). With nothing
-to do, both are empty: no message, no other cards. It opens on the first
-tab with something in it. The "Finish setting up" card still shows for a
-client who hasn't finished onboarding.
+**To Film**: every card the client films, all at once, with progress at
+the top ("6 of 16 filmed": this month's client-filmed cards past filming,
+out of those plus the ones left), grouped by kind and then by place, one
+sitting per group: **Talking heads** (At your desk), **B-roll** (At work),
+**Photos for carousels**, **Film when it happens**. Each card: how to film
+it, the clips or photos to take (numbered), the question to answer, the
+hooks, the example video, the outline, the script, then **Upload footage**
+and **Video has been filmed** on the card itself. **The AI team fills these
+card fields** (`editor_brief`, keep the exact names):
+
+- `kind`: `talking_head` | `broll` | `photos` | `event` (`cardKind` in
+  shell.js). No kind: B-roll if it has `brollShots` or its `format` says
+  B-roll, else a talking head.
+- `brollShots`: an array of 5 to 7 short lines, one clip each, simple
+  enough for someone else to film the owner doing it ("Cut the loaf into
+  bars"); a numbered string with one per line also works. On a `photos`
+  card it's the photo shot list ("Photos to take"; the button reads
+  **Upload photos** / **Photos are uploaded**). B-roll's words on screen
+  are the card's `on_screen_caption`.
+- `filmGroup`: optional free text for where it's filmed ("At the kitchen
+  table"); cards of one kind are grouped by it, the kind's usual place
+  last.
+- `eventDate` on an `event` card (else its film-by date): "Film it on
+  <day>, when it happens".
+- `exampleUrl` (as before) shows as **Watch the example**.
+
+**To Review**: ideas we'll make waiting for their OK, LinkedIn posts, and
+finished videos to approve, finished first (the review window, below),
+then the **Opt out of reviewing** box. The client's approve button is
+**Approve video**; it moves the video to Ready to Post.
+
+**Ready to Post** (the client posts their own videos): every approved
+video (`ready_to_post`), soonest post date first, with **Watch the video**,
+**Download** (its latest review copy as "<title>.mp4"), **Pick a caption**
+(the operator's `caption` first, then the AI's ideas from
+`editor_brief.captionDraft.captions`, from `bridge.py captions put
+--caption2`), each with **Use this caption** (picks it and copies it) and
+**Copy**, and **Mark posted**. Above them, a short, collapsible **How to
+post a video on Instagram** with a nested **How to schedule a post for
+later** (Instagram's More options → Schedule, or Meta Business Suite →
+Planner). Mark posted is the client action `mark_posted` (ready_to_post →
+posted, migration 047); the caption they picked is kept in
+`editor_brief.postedCaption` with `postedAt` / `postedBy`, and the
+`caption` column stays the operator's. Before 047 is run the button says
+it isn't switched on yet. LinkedIn posts show Copy the post / Download
+photo; approved carousels show their slides and caption (we mark those
+posted).
+
+**Ideas** (every client; it replaced the personal brands' Idea Drop):
+**Write an idea** (a box, "I want to make a video talking about the time
+in my life when...", then "Is there a video that inspired you?" Yes / No;
+Yes opens a link box; **Submit idea** saves a `social_ideas` row, source
+`client`, the link in `links`; the AI team puts client ideas in the NEXT
+month's plan) and **Drop a video** (an optional **Leave a note** box, then
+the drop zone; each video becomes its own card straight into editing
+through `social_client_random_video(name, path, note)`, the note in
+`editor_brief.clientNote`, which the AI team reads to edit and schedule
+it; the bridge may answer in `editor_brief.clientNoteReply` /
+`clientNoteDate`, shown as "Our reply"). Below: **What you've sent us**,
+every idea and dropped video with where it's at. Before 047 only personal
+brands can do either, and the page says so.
+
+**The walkthrough** (`?tour=1`, `startTour`): To Film → Talking heads →
+B-roll → a card → Upload on the card → To Review → reviewing, one step
+each (Tait, 2026-12-17): 1. Open a video, 2. Press play and watch, 3. Pause
+where you want a change, 4. Check the playhead dot, 5. Type it in the box
+on the right, 6. Add comment (not Send yet; add as many as you like),
+7. Whole video, 8. Send changes to the editor, 9. Or Approve video, then
+where replies show → Or skip reviewing → Ready to Post → Ideas → Content
+Calendar → bookmark. With no video waiting, the review steps run in a
+practice window that plays a real 12-second sample video
+(`dashboards/template/sample/practice-video.mp4`, made with ffmpeg, copied
+to `/assets/sample/` by build.py; `demo.src` in `openReviewPlayer`).
 
 **Opt out of reviewing** (Tait, 2026-10-26; migration 038): under To
 review, a box with **Opt out of the reviewing process** ("they trust us
@@ -1280,7 +1361,7 @@ client-filmed ideas. Under the grid, **Posting in the next 30 days**: each
 post with where it's at, its hook and platforms. Clicking a video (grid or
 list) opens it read only: post date, platforms, where it is in the process
 (Idea → Filming → Editing → Your review → Ready to post → Posted), the
-hook, a note if it's waiting on them in To Do, and **Watch the video** once
+hook, their next step if it's waiting on them (with a button to the tab), and **Watch the video** once
 there's one to watch (from Your review on, or the cut they sent changes
 on; an editor's cut Tait hasn't approved is never shown). Every video card starts with its post date, where it's at (in plain
 words) and a pill per platform it posts on. Then only what's needed:

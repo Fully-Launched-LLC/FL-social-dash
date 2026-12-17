@@ -43,7 +43,8 @@ chk("no list under it, no platform legend: just the calendar and a key", !cl.d.g
 const block = t => Array.from(cl.d.querySelectorAll("#calGrid .cal-item")).find(b => b.textContent.includes(t));
 chk("a video they must review that posts within a week is red, and so is its day", block("Review me soon").classList.contains("cal-urgent") && cell(d1).classList.contains("has-urgent") && block("Review me soon").querySelector(".s").textContent.startsWith("Review it · posts "), block("Review me soon").outerHTML);
 chk("a video we're still making isn't red, even this week", !block("Why I started").classList.contains("cal-urgent"));
-chk("ready to post isn't red", !block("too small").classList.contains("cal-urgent"));
+// Since 2026-12-17 the client posts their own videos: ready to post this week is theirs to do.
+chk("ready to post this week is red: theirs to post", block("too small").classList.contains("cal-urgent") && block("too small").querySelector(".s").textContent.startsWith("Post it · posts "));
 
 block("Why I started").click(); await settle();
 let mb = cl.d.getElementById("videoModalBox");
@@ -56,9 +57,9 @@ chk("an approved video: Ready to post, and Watch the video", mb.querySelector(".
 cl.w.closeVideoModal();
 block("Review me soon").click(); await settle();
 mb = cl.d.getElementById("videoModalBox");
-chk("an urgent one: red next step, says it's urgent, button to To review", mb.querySelector(".next-step.urgent")?.textContent.includes("Watch the finished video and approve it") && mb.textContent.includes("so this is urgent") && !!Array.from(mb.querySelectorAll("button")).find(b => b.textContent === "Go to To review"), mb.textContent);
-Array.from(mb.querySelectorAll("button")).find(b => b.textContent === "Go to To review").click(); await settle();
-chk("…which opens To review on To Do", cl.d.querySelector('.nav-item[data-view="videos"]').classList.contains("active") && !cl.d.getElementById("videoModalBox")?.offsetParent && cl.d.querySelector('#videoTabs .chip.active')?.dataset.tab === "review", cl.d.querySelector('#videoTabs .chip.active')?.outerHTML);
+chk("an urgent one: red next step, says it's urgent, button to To Review", mb.querySelector(".next-step.urgent")?.textContent.includes("Watch the finished video and approve it") && mb.textContent.includes("so this is urgent") && !!Array.from(mb.querySelectorAll("button")).find(b => b.textContent === "Go to To Review"), mb.textContent);
+Array.from(mb.querySelectorAll("button")).find(b => b.textContent === "Go to To Review").click(); await settle();
+chk("…which opens the To Review tab", cl.d.querySelector('.nav-item[data-view="review"]').classList.contains("active") && !cl.d.getElementById("videoModalBox")?.offsetParent && cl.d.getElementById("view-review").classList.contains("active"));
 const later = (await db.query(`select id from social_videos where title='Review me later'`)).rows[0].id;
 cl.w.openCalendarVideo(later); await settle();
 chk("a review weeks away has a next step but isn't urgent", !!cl.d.querySelector("#videoModalBox .next-step:not(.urgent)") && cl.d.getElementById("videoModalBox").textContent.includes("Your next step"));

@@ -57,12 +57,11 @@ chk("card shows every platform by name", pills.join() === "LinkedIn,Facebook,Ins
 chk("card shows the post date and stage", box.textContent.includes("Posts ") && box.textContent.includes("We're filming it"), box.textContent);
 chk("we-film card shows when we film it", box.textContent.includes("We film this with you by"));
 
-// The client's To Do: just To film and To review (2026-10-15).
-chk("client page is called To Do", cl.d.querySelector("#view-videos h1").textContent === "To Do" && Array.from(cl.d.querySelectorAll(".nav-item")).some(n => n.textContent.trim() === "To Do"));
+// The client's tabs (2026-12-17: the five tabs, no Time sensitive; portal-tabs.test.mjs).
 cl.w.closeVideoModal();
-const ctabs = Object.fromEntries(Array.from(cl.d.querySelectorAll("#videoTabs .chip")).map(c => [c.dataset.tab, c.textContent.trim().replace(/\s+(\d+)$/, " ($1)")]));
-chk("client To Do: only To film and To review, no Time sensitive", Object.keys(ctabs).join() === "film,review" && !cl.d.getElementById("listUrgent"), ctabs);
-chk("To film has the idea they film; we-film videos aren't on To Do", ctabs.film.startsWith("To film") && cl.d.getElementById("listToFilm").textContent.includes("Client idea") && !cl.d.getElementById("listToFilm").textContent.includes("Film soon"), ctabs);
+const cnav = Array.from(cl.d.querySelectorAll(".nav-item[data-view]")).filter(n => n.style.display !== "none").map(n => n.dataset.view);
+chk("client tabs: the five, no Time sensitive", cnav.join() === "film,review,post,ideas,calendar" && !cl.d.getElementById("listUrgent"), cnav);
+chk("To Film has the idea they film; we-film videos aren't on it", cl.d.getElementById("listToFilm").textContent.includes("Client idea") && !cl.d.getElementById("listToFilm").textContent.includes("Film soon"));
 
 chk("no page errors", !op.ui.errors.length && !op.ui.alerts.length && !cl.ui.errors.length, [op.ui.errors, op.ui.alerts, cl.ui.errors]);
 console.log(`${counts.pass} passed, ${counts.fail} failed`);

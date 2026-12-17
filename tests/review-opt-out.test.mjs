@@ -49,7 +49,7 @@ tc()?.querySelector("[data-tour-done]")?.click(); await settle();
 // The box on To review.
 const p = await openPage("clients/portal.html", CL, "https://fl.test/clients/hesedea");
 const $ = s => p.d.querySelector(s);
-p.d.querySelector('#videoTabs .chip[data-tab="review"]').click(); await settle();
+p.d.querySelector('.nav-item[data-view="review"]').click(); await settle();
 const btn = () => $("#reviewOptOut [data-opt-out]");
 chk("To review has the box with 'Opt out of the reviewing process'", btn()?.textContent === "Opt out of the reviewing process" && /trust us completely/.test($("#reviewOptOut").textContent));
 btn().click(); await settle();
@@ -61,7 +61,7 @@ $("#optOutYes").click(); await settle();
 chk("Yes: saved on the client", await optedOut(HE));
 chk("…the waiting video is approved for posting, and the carousel approved", (await status("social_videos", V1)) === "ready_to_post" && (await status("social_carousels", C1)) === "approved");
 chk("…a thank-you, then To review is empty but for the box, now 'Opt back in'", /You're opted out/.test($("#videoModalBox").textContent)
-  && !p.d.querySelector("#listReview .card") && btn().textContent === "Opt back in" && /You've opted out of reviewing/.test($("#reviewOptOut").textContent));
+  && !p.d.querySelector("#listReview .card [data-open]") && btn().textContent === "Opt back in" && /You've opted out of reviewing/.test($("#reviewOptOut").textContent));
 chk("no page errors", !p.ui.errors.length && !p.ui.alerts.length, [p.ui.errors, p.ui.alerts]);
 
 // From now on, Tait's approval sends it straight to Ready to post, whichever way it's made.

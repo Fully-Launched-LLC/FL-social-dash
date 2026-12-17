@@ -60,15 +60,16 @@ for (let k = 0; k < 20 && tc() && tc().querySelector("[data-tour-next]"); k++) {
   seen.push(h); text[h] = tc().textContent; review[h] = modalOpen();
   tc().querySelector("[data-tour-next]").click(); await settle();
 }
-chk("the walkthrough: To Do, To review, Review the video, then inside the review window, then opting out of reviewing, then the calendar (no filming or documents steps for them)",
-  seen.join("|") === "To Do|To review|Review the video|Watch it here|Read the feedback|Comment on any moment|Send changes, or approve|Or skip reviewing|Content Calendar", seen);
-chk("the review steps happen inside the real review window, and it closes after", review["Watch it here"] && review["Comment on any moment"] && review["Send changes, or approve"]
-  && !review["Review the video"] && !review["Or skip reviewing"] && !review["Content Calendar"], review);
-chk("it explains comments at a moment and on the whole video", /pinned to that exact second/.test(text["Comment on any moment"]) && /Whole video/.test(text["Comment on any moment"]));
-chk("…and sending changes or approving", /Send changes to the editor/.test(text["Send changes, or approve"]) && /Approve for posting/.test(text["Send changes, or approve"]));
+const RV = ["2. Watch it", "3. Pause where you want a change", "4. Check the playhead", "5. Type it", "6. Add comment", "7. Whole video", "8. Send", "9. Or approve", "Your comments"];
+chk("the walkthrough: To Film, To Review, open the video, the review steps inside the real window, opting out, Ready to Post, Ideas, the calendar (no filming steps: nothing to film)",
+  seen.join("|") === ["To Film", "To Review", "1. Open a video", ...RV, "Or skip reviewing", "Ready to Post", "Ideas", "Content Calendar"].join("|"), seen);
+chk("the review steps happen inside the real review window, and it closes after", RV.every(h => review[h])
+  && !review["1. Open a video"] && !review["Or skip reviewing"] && !review["Content Calendar"], review);
+chk("it explains a comment at a moment and on the whole video", /pinned there/.test(text["4. Check the playhead"]) && /Whole video/.test(text["7. Whole video"]));
+chk("…and sending changes or approving", /Send changes to the editor/.test(text["8. Send"]) && /Approve video/.test(text["9. Or approve"]));
 chk("then: bookmark this page", tc().textContent.includes("Bookmark this page") && /email and the password/.test(tc().textContent));
 tc().querySelector("[data-tour-done]").click(); await settle();
-chk("Got it closes everything, back on To Do", !tc() && !spot() && !modalOpen() && tp.d.querySelector(".view.active").id === "view-videos");
+chk("Got it closes everything, back on To Review (their first tab with something)", !tc() && !spot() && !modalOpen() && tp.d.querySelector(".view.active").id === "view-review");
 chk("no page errors", !tp.ui.errors.length && !tp.ui.alerts.length, [tp.ui.errors, tp.ui.alerts]);
 
 // Already onboarded, password made, but never marked done (e.g. an older
