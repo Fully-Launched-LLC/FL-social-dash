@@ -373,5 +373,80 @@ try:
     bridge.month_card_row(_mc, dict(_card, example_url="instagram reel")); check("cards add: a non-link example is refused", False)
 except ValueError:
     check("cards add: a non-link example is refused", True)
+
+# ── the small-business system (Tait, 2026-12-17) ──
+import small_biz
+def raises(fn):
+    try:
+        fn(); return False
+    except ValueError:
+        return True
+jan = small_biz.plan_slots("2027-01-01")
+check("small biz: 2/2/2 = talking heads Mon+Thu, B-roll Tue+Fri, carousels Wed+Sat",
+      small_biz.week_pattern() == {1: "talking_head", 2: "broll", 4: "talking_head", 5: "broll", 3: "carousel", 6: "carousel"}, small_biz.week_pattern())
+check("small biz: January 2027 skips New Year's Day and has 25 posts", len(jan) == 25 and jan[0] == {"post_date": "2027-01-02", "kind": "carousel"}, jan[:2])
+check("small biz: a full week is 6 posts", sum(1 for x in jan if "2027-01-04" <= x["post_date"] <= "2027-01-10") == 6)
+check("small biz: parse a Format Fit mix", small_biz.parse_mix("th=3, broll=1, carousel=2") == {"talking_head": 3, "broll": 1, "carousel": 2})
+check("small biz: a mix over 7 a week is refused", raises(lambda: small_biz.parse_mix("talking_head=4 broll=3 carousel=2")))
+check("small biz: Mix line read from format-fit.md", small_biz.mix_from_format_fit("# Format Fit\n**Mix:** talking_head=1 broll=3 carousel=2\n") == {"talking_head": 1, "broll": 3, "carousel": 2})
+check("small biz: no Mix line -> None (default 2/2/2 is used)", small_biz.mix_from_format_fit("nothing here") is None)
+_shots = ["Hands cutting the soap", "Pouring into the mould", "Stamping the logo", "Wrapping a bar", "Shelf at the market"]
+_br = {"title": "How a bar is made", "kind": "broll", "hook": "From pot to shelf", "script": "Every bar starts here", "broll_shots": _shots, "post_date": "2027-01-05",
+       "filming_group": "In the workshop", "example_url": "https://www.instagram.com/reel/x/"}
+r = bridge.month_card_row(_mc, _br)
+check("cards add: B-roll card keeps kind, clips and group", r["editor_brief"]["kind"] == "broll" and r["editor_brief"]["brollShots"] == _shots and r["editor_brief"]["filmGroup"] == "In the workshop", r["editor_brief"])
+check("cards add: B-roll needs no camera question; clip list becomes the filming steps", r["filming_instructions"].startswith("Clips to film") and "5. Shelf at the market" in r["filming_instructions"], r["filming_instructions"])
+check("cards add: B-roll with 4 clips is refused", raises(lambda: bridge.month_card_row(_mc, dict(_br, broll_shots=_shots[:4]))))
+check("cards add: B-roll with 8 clips is refused", raises(lambda: bridge.month_card_row(_mc, dict(_br, broll_shots=_shots + ["a", "b", "c"]))))
+check("cards add: B-roll without on-screen words is refused", raises(lambda: bridge.month_card_row(_mc, dict(_br, script=""))))
+check("cards add: numbered clip lines are cleaned", bridge.month_card_row(_mc, dict(_br, broll_shots="1. a\n2) b\n- c\n4. d\n5. e"))["editor_brief"]["brollShots"] == ["a", "b", "c", "d", "e"])
+_th = dict(_card, kind="talking_head", idea_id="idea-1")
+check("cards add: talking head keeps kind and the idea it came from", bridge.month_card_row(_mc, _th)["editor_brief"] == {"kind": "talking_head", "ideaId": "idea-1"}, bridge.month_card_row(_mc, _th)["editor_brief"])
+check("cards add: talking head without a question is refused", raises(lambda: bridge.month_card_row(_mc, dict(_th, camera_questions=""))))
+check("cards add: an unknown kind is refused", raises(lambda: bridge.month_card_row(_mc, dict(_card, kind="skit"))))
+_ph = {"title": "Photos for: Why I started", "kind": "photos", "broll_shots": ["You at the stove", "Your first batch"], "film_by": "2027-01-03"}
+r = bridge.month_card_row(_mc, _ph)
+check("cards add: photo card needs no hook, script or post date", r["editor_brief"]["kind"] == "photos" and r["due_to_film"] == "2027-01-03" and r["post_date"] is None, r)
+_ca = {"type": "carousel", "title": "Why I started", "post_date": "2027-01-06", "caption": "The story.", "idea_id": "idea-2",
+       "slides": [{"text": "It started in my kitchen", "photo": "onboarding: kitchen.jpg"}, {"text": "The first batch failed", "photo": "Shoot: your first bar"},
+                  {"text": "Now it's in 3 shops", "photo": "onboarding: shop-shelf.jpg"}]}
+cards, cars, warn = bridge.month_rows(_mc, [_card, _br, _ca])
+check("cards add: carousels go to social_carousels with their slides", len(cards) == 2 and len(cars) == 1 and cars[0]["status"] == "idea"
+      and cars[0]["slides"][1] == {"text": "The first batch failed", "photo": "Shoot: your first bar"} and cars[0]["post_date"] == "2027-01-06", cars)
+check("cards add: a slide without its photo is refused", raises(lambda: bridge.month_rows(_mc, [dict(_ca, slides=_ca["slides"][:2] + [{"text": "x"}])])))
+check("cards add: a carousel with 2 slides is refused", raises(lambda: bridge.month_rows(_mc, [dict(_ca, slides=_ca["slides"][:2])])))
+check("cards add: B-roll with no example video is a warning, not an error", bridge.month_rows(_mc, [dict(_br, example_url=None)])[2] != [] and warn == [], warn)
+
+# reading a client's note on a dropped video
+T = dt.date(2026, 12, 17)
+n = small_biz.note_post_date("Hey, I'd really love to post this on Saturday, January 31st.", T)
+check("note: Saturday January 31st -> Jan 31 2027 (a Sunday), flagged, Saturday 30th offered",
+      n["date"] == "2027-01-31" and n["mismatch"] and n["nearest"] == "2027-01-30" and "Sunday" in n["reply"] and "Saturday January 30" in n["reply"], n)
+check("note: 1/9 is January 9 (next year)", small_biz.note_post_date("can this go out 1/9", T)["date"] == "2027-01-09")
+check("note: 'the 3rd' is the next 3rd", small_biz.note_post_date("post it on the 3rd", T)["date"] == "2027-01-03")
+check("note: a weekday alone is the coming one", small_biz.note_post_date("post this Friday", T)["date"] == "2026-12-18")
+check("note: tomorrow", small_biz.note_post_date("Tomorrow please!", T)["date"] == "2026-12-18")
+check("note: 31 January 2027", small_biz.note_post_date("31 January 2027", T)["date"] == "2027-01-31")
+check("note: matching weekday is not flagged", not small_biz.note_post_date("Friday, January 29", T)["mismatch"])
+check("note: no date -> None ('sat in the sun' is not a weekday)", small_biz.note_post_date("I sat in the sun and filmed this, add music", T) is None)
+check("note: impossible date -> None", small_biz.note_post_date("Feb 30", T) is None)
+check("note: a past date with a year is flagged past", small_biz.note_post_date("December 1, 2026", T)["past"])
+v = {"id": "v1", "title": "Random video: market", "status": "ready_to_edit", "post_date": "2026-12-31",
+     "editor_brief": {"source": "random_dump", "clientNote": "I'd love to post this on Saturday, January 31st"}}
+patch, msg = bridge.plan_client_note(v, T)
+check("client note: post date from the note, edit by 7 days before", patch["post_date"] == "2027-01-31" and patch["due_to_edit"] == "2027-01-24", patch)
+check("client note: the mismatch goes to Tait and a reply is saved for the client", msg and "Sunday" in msg and patch["editor_brief"]["clientNoteReply"].startswith("You asked for Saturday"), (msg, patch))
+check("client note: read once (same note -> nothing to do)", bridge.plan_client_note(dict(v, editor_brief=patch["editor_brief"]), T) is None)
+check("client note: a changed note is read again", bridge.plan_client_note(dict(v, editor_brief=dict(patch["editor_brief"], clientNote="actually Feb 2")), T)[0]["post_date"] == "2027-02-02")
+p2, m2 = bridge.plan_client_note(dict(v, editor_brief={"clientNote": "post tomorrow"}), T)
+check("client note: a near date edits as soon as possible and tells Tait", p2["post_date"] == "2026-12-18" and p2["due_to_edit"] == "2026-12-17" and m2, (p2, m2))
+p3, m3 = bridge.plan_client_note(dict(v, editor_brief={"clientNote": "add my logo at the end"}), T)
+check("client note: no date keeps the post date, marks it read", "post_date" not in p3 and p3["editor_brief"]["clientNoteRead"] == "add my logo at the end" and m3 is None)
+check("client note: posted cards are left alone", bridge.plan_client_note(dict(v, status="posted"), T) is None)
+check("small biz: edit by 7 days out, else 2 days before, never before today", small_biz.edit_by(dt.date(2026, 12, 30), T) == dt.date(2026, 12, 23)
+      and small_biz.edit_by(dt.date(2026, 12, 21), T) == dt.date(2026, 12, 19) and small_biz.edit_by(T, T) == T)
+check("filming: 4 a week moves only onto Mon/Tue/Thu/Fri", filming.open_slot([], 4, dt.date(2026, 12, 16)) == dt.date(2026, 12, 17)
+      and filming.open_slot([card("a", "2026-12-17", None)], 4, dt.date(2026, 12, 16)) == dt.date(2026, 12, 18))
+check("edit jobs: a photos card is never sent to the editor", bridge.plan_edit_jobs([{"id": "p", "client_id": "c", "status": "ready_to_edit", "editor_brief": {"kind": "photos"}}], {"c"}, set(), {})["start"] == [])
 print("all passed" if not fails else f"{fails} failed")
 sys.exit(1 if fails else 0)

@@ -34,6 +34,7 @@ Only standard-library Python. ffmpeg is needed for transcription.
 import argparse, datetime as dt, json, os, pathlib, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import filming
+import small_biz
 import post_reminders
 import sounds
 import topics
@@ -560,9 +561,41 @@ def ask_for_research(sb, c):
     return give_task("Content Researcher", f"{c['name']}: weekly research", desc)
 
 
+def client_mix(slug):
+    """The client's weekly mix: their Format Fit result
+    (clients/<slug>/team-room/format-fit.md, a "Mix:" line) or 2/2/2."""
+    p = REPO / "clients" / slug / "team-room" / "format-fit.md"
+    got = small_biz.mix_from_format_fit(p.read_text()) if p.exists() else None
+    return got or dict(small_biz.DEFAULT_MIX), bool(got)
+
+
+def ask_for_small_biz_plan(c, month):
+    """The small-business month (Tait, 2026-12-17): 2 talking heads, 2 B-roll
+    and 2 carousels a week (or the client's Format Fit mix), client ideas
+    first, one Approve all for Tait."""
+    slug = c["slug"]
+    label = dt.date.fromisoformat(month).strftime("%B %Y")
+    mix, fitted = client_mix(slug)
+    slots = small_biz.plan_slots(month, mix)
+    count = {k: sum(s_["kind"] == k for s_ in slots) for k in ("talking_head", "broll", "carousel")}
+    desc = f"""Build **{c['name']}'s month for {label}** with the `small-biz-plan` skill (Tait, 2026-12-17: consistency, not viral; the owner films the month in about 2 hours).
+
+Mix: {mix['talking_head']} talking heads, {mix['broll']} B-roll, {mix['carousel']} carousels a week ({'their Format Fit' if fitted else 'the default; run `format-fit` first if they have no Format Fit yet'}): {count['talking_head']} talking heads, {count['broll']} B-roll and {count['carousel']} carousels this month.
+1. The slots: `{bridge_cmd()} plan slots --client {slug} --month {month[:7]}` (a date and a kind for every post).
+2. **Client ideas first** (`{bridge_cmd()} ideas list --client {slug} --status new`, source "client": every one goes in this month, with its inspiration link as the example), then Tait's starred ideas, then the rest from their identity, story bank and onboarding answers.
+3. Write `clients/{slug}/team-room/{month[:7]}-cards.json` as the skill says (talking heads: question, hook, outline, script in their own words; B-roll: 5 to 7 clips + on-screen text + an example video; carousels: slides that each name their photo; photo cards for photos we don't have; everything grouped by where they film).
+4. `{bridge_cmd()} cards add --client {slug} --file clients/{slug}/team-room/{month[:7]}-cards.json` puts it all in Tait's Scripts to review (one Approve all).
+5. **Content Simplifier:** 3 lines for Tait: the month, the filming sessions, anything to decide."""
+    return give_task("Team Lead", f"{c['name']}: {label} month ({len(slots)} posts)", desc)
+
+
 def ask_for_plan(sb, c, month, size=20):
     slug = c["slug"]
     label = dt.date.fromisoformat(month).strftime("%B %Y")
+    # Businesses get the small-business month (Tait, 2026-12-17); personal
+    # brands keep their own plan (20 ideas, then 20 + 20 cards).
+    if c.get("personal_brand") is False:
+        return ask_for_small_biz_plan(c, month)
     desc = f"""Build **{c['name']}'s plan for {label}** (Unify the System stage 4). You run it; Tait's rules: {size} ideas from their Content Idea Database (any mix of Tait's and research), special requests keep their day. If there aren't {size} good ones yet, the Strategist writes the rest from their identity and ICP.
 
 1. **Content Strategist:** pick the {size} strongest ideas from `{bridge_cmd()} ideas list --client {slug} --status new`. **Tait's starred ideas go in first** (`"starred": true`; Tait, 2026-10-22: "i want to be able to star the ideas i really like and need to be posted soon"), then ideas with a requested post date, then the rest. Pair each with a format, one line why.
@@ -644,17 +677,30 @@ def folder_id_of(url):
 
 
 # A month of content cards (Tait, 2026-11-04; migration 040), from a JSON
-# list. Each item: {"type": "video" | "linkedin_post", "title", "post_date"
-# (YYYY-MM-DD), ...}. Videos: "idea", "format", "hook", "script",
+# list. Each item: {"type": "video" | "linkedin_post" | "carousel", "title",
+# "post_date" (YYYY-MM-DD), ...}. Videos: "idea", "format", "hook", "script",
 # "outline", "camera_questions", "filming_instructions", "platform" (default
 # linkedin, facebook, instagram); film by P-10, edit by P-7. LinkedIn posts:
 # "idea", "hooks" (three), "post" (the words, in the client's voice). All
 # land in script_review: Tait reads them on My desk (Approve all) before the
 # client sees any.
+#
+# The small-business system (Tait, 2026-12-17; bridge/small_biz.py, skill
+# small-biz-plan): a video can say its "kind" (editor_brief.kind, read by
+# the client portal's To Film): "talking_head" (needs camera_questions),
+# "broll" (5 to 7 clips in "broll_shots" -> editor_brief.brollShots; the
+# script is the on-screen text), "photos" (photos to take for a carousel,
+# listed in "broll_shots"; no post date of its own, "film_by" instead) or
+# "event" (film it when it happens). "filming_group" (where they film it:
+# "At the counter") -> editor_brief.filmGroup, so To Film can group the
+# month into one or two sessions. "idea_id" marks that idea used (client
+# ideas go first). Carousels ("type": "carousel") go into social_carousels
+# (migrations 022 + 035): "slides": [{"text", "photo"}], every slide naming
+# the photo it uses, plus "caption".
 VIDEO_PLATFORMS = ["linkedin", "facebook", "instagram"]
 def month_card_row(c, item):
     kind = item.get("type") or "video"
-    if kind not in ("video", "linkedin_post"): raise ValueError(f"{item.get('title')}: type must be video or linkedin_post")
+    if kind not in ("video", "linkedin_post"): raise ValueError(f"{item.get('title')}: type must be video, linkedin_post or carousel")
     if not item.get("title"): raise ValueError("every card needs a title")
     post = item.get("post_date")
     if post: dt.date.fromisoformat(post)
@@ -665,15 +711,25 @@ def month_card_row(c, item):
         if not item.get("post"): raise ValueError(f"{item['title']}: a LinkedIn post needs its \"post\"")
         row.update({"hook_options": hooks, "caption": item["post"], "platform": ["linkedin"]})
     else:
-        if not (item.get("hook") and item.get("script")): raise ValueError(f"{item['title']}: a video needs a hook and a script")
+        vkind = item.get("kind")
+        eb_kind, cols, _ = small_biz.check_video_kind(item)
+        if vkind not in ("photos", "event") and not (item.get("hook") and item.get("script")):
+            raise ValueError(f"{item['title']}: a video needs a hook and a script")
         # Tait, 2026-11-05: "i like recording my content off of a question i can answer make sure all video cards + future video cards have this."
-        if not (item.get("camera_questions") or "").strip(): raise ValueError(f"{item['title']}: a video needs its question to answer on camera (camera_questions)")
+        # B-roll, photo and event cards (2026-12-17) are shown, not answered: their clips stand in for the question.
+        if vkind not in ("broll", "photos", "event") and not (item.get("camera_questions") or "").strip():
+            raise ValueError(f"{item['title']}: a video needs its question to answer on camera (camera_questions)")
         d = dt.date.fromisoformat(post) if post else None
-        row.update({"hook": item["hook"], "body": item["script"], "outline": item.get("outline"),
+        film_by = item.get("film_by")
+        if film_by: dt.date.fromisoformat(film_by)
+        row.update({"hook": item.get("hook"), "body": item.get("script"), "outline": item.get("outline"),
                     "camera_questions": item.get("camera_questions"), "filming_instructions": item.get("filming_instructions"),
                     "platform": item.get("platform") or VIDEO_PLATFORMS,
-                    "due_to_film": (d - dt.timedelta(days=10)).isoformat() if d else None,
+                    "due_to_film": film_by or ((d - dt.timedelta(days=10)).isoformat() if d else None),
                     "due_to_edit": (d - dt.timedelta(days=7)).isoformat() if d else None})
+        row.update(cols)
+        row["editor_brief"].update(eb_kind)
+        if item.get("idea_id"): row["editor_brief"]["ideaId"] = item["idea_id"]
         if item.get("format"): row["editor_brief"]["format"] = item["format"]
         if item.get("example_url"):   # the reel(s) it should look like (Tait, 2026-12-07); one per line
             urls = item["example_url"] if isinstance(item["example_url"], list) else str(item["example_url"]).split()
@@ -684,11 +740,41 @@ def month_card_row(c, item):
             row["post_time"] = item["post_time"]
     return row
 
+
+def month_rows(c, items):
+    """Check every item before anything is added: (video/LinkedIn rows,
+    carousel rows, warnings)."""
+    cards, carousels, warn = [], [], []
+    for i, item in enumerate(items):
+        if (item.get("type") or "video") == "carousel":
+            carousels.append(small_biz.carousel_row(c["id"], item, position=i))
+        else:
+            cards.append(month_card_row(c, item))
+            if item.get("kind"):
+                warn += small_biz.check_video_kind(item)[2]
+    return cards, carousels, warn
+
+
 def add_month_cards(sb, c, items):
-    rows = [month_card_row(c, i) for i in items]   # check every card before adding any
-    for r in rows: sb.insert("social_videos", r)
-    n_v = sum(r["content_type"] == "video" for r in rows)
-    return f"Added {n_v} video card(s) and {len(rows) - n_v} LinkedIn post(s) for {c['name']} to Tait's Scripts to review."
+    cards, carousels, warn = month_rows(c, items)   # check every card before adding any
+    for r in cards:
+        made = sb.insert("social_videos", r)
+        idea = (r.get("editor_brief") or {}).get("ideaId")
+        if idea and made:   # the idea became this card: off the idea lists, linked to it
+            sb.update("social_ideas", {"id": idea}, {"status": "used", "video_id": made[0]["id"]})
+    for r, item in zip(carousels, [i for i in items if (i.get("type") or "video") == "carousel"]):
+        sb.insert("social_carousels", r)
+        if item.get("idea_id"):
+            sb.update("social_ideas", {"id": item["idea_id"]}, {"status": "used"})
+    n_v = sum(r["content_type"] == "video" for r in cards)
+    kinds = {}
+    for r in cards:
+        k = (r.get("editor_brief") or {}).get("kind")
+        if k: kinds[k] = kinds.get(k, 0) + 1
+    detail = f" ({', '.join(f'{n} {k}' for k, n in sorted(kinds.items()))})" if kinds else ""
+    out = (f"Added {n_v} video card(s){detail}, {len(cards) - n_v} LinkedIn post(s) and {len(carousels)} carousel(s) for {c['name']}. "
+           f"Cards are in Tait's Scripts to review; carousels are ideas on the client's Carousels page.")
+    return out + "".join(f"\nWarning: {w}" for w in warn)
 
 
 def card_folder_name(n, v):
@@ -738,6 +824,68 @@ def move_footage(sb, st):
             eb["rawFootageUrl"] = url
             sb.update("social_videos", {"id": v["id"]}, {"editor_brief": eb})
         log.append(f"footage: {f['name']} -> {card.name}")
+    return log
+
+
+# ── a client's note on a video they dropped (Tait, 2026-12-17) ──────────
+# "If they had an idea randomly and they just decide to film the video, I
+# want them to be able to drop a video there and say, 'Leave a note.' Maybe
+# the note is telling the AI, 'Hey, I'd really love to post this on
+# Saturday, January 31st.' Then the AI can go and edit it and plan it for
+# going out that day." The portal saves the note in editor_brief.clientNote.
+def plan_client_note(v, today):
+    """What to change on a card with a client note it hasn't been read for
+    yet: (patch for social_videos, message for Tait or None), or None when
+    there's nothing new. The date in the note wins over the weekday (Jan 31
+    2027 is a Sunday: we plan Sunday and tell them); a note with no date
+    is still marked read, so the edit brief carries it."""
+    eb = dict(v.get("editor_brief") or {})
+    note = (eb.get("clientNote") or "").strip()
+    if not note or eb.get("clientNoteRead") == note or v.get("status") in ("posted", "rejected"):
+        return None
+    eb["clientNoteRead"] = note
+    got = small_biz.note_post_date(note, today)
+    patch, msg = {"editor_brief": eb}, None
+    if got:
+        d = dt.date.fromisoformat(got["date"])
+        post = max(d, today)
+        eb["clientNoteDate"] = {k: got[k] for k in ("date", "said", "weekday", "mismatch", "nearest", "past")}
+        eb["clientNoteReply"] = got["reply"]
+        patch["post_date"] = post.isoformat()
+        if v.get("status") in (None, "ready_to_edit", "with_editor", "to_film", "filmed", "concept_pending", "script_review", "scripting"):
+            patch["due_to_edit"] = small_biz.edit_by(post, today).isoformat()
+        if got["mismatch"] or got["past"] or (post - today).days < 3:
+            why = ("the weekday and date don't match: " + got["reply"]) if got["mismatch"] else \
+                  ("that day has passed" if got["past"] else f"that's only {(post - today).days} day(s) away")
+            msg = f"{v.get('title')}: the client asked \"{got['said']}\" ({why}). Planned for {small_biz.nice(post)}."
+    else:
+        eb.pop("clientNoteDate", None); eb.pop("clientNoteReply", None)
+    return patch, msg
+
+
+def schedule_client_notes(sb, today=None):
+    """Every loop: read new client notes on dropped videos and plan the post
+    date from them (no Paperclip needed)."""
+    today = today or dt.date.today()
+    try:
+        rows = sb.select("social_videos", "select=id,client_id,title,status,post_date,editor_brief&editor_brief->>clientNote=not.is.null&status=not.in.(posted,rejected)")
+    except RuntimeError:
+        return []
+    log, tell = [], []
+    for v in rows:
+        got = plan_client_note(v, today)
+        if not got:
+            continue
+        patch, msg = got
+        sb.update("social_videos", {"id": v["id"]}, patch)
+        log.append(f"client note: {v.get('title')} -> " + (f"posts {patch['post_date']}" if patch.get("post_date") else "no date in the note"))
+        if msg:
+            tell.append(msg)
+    if tell:
+        try:
+            telegram_send("Client notes on dropped videos:\n" + "\n".join(tell))
+        except Exception as e:
+            log.append(f"client note telegram: {e}")
     return log
 
 
@@ -960,6 +1108,8 @@ def plan_edit_jobs(videos, approved_guides, pending_clips, asked, open_comments=
     jobs = {"start": [], "waiting": [], "revise": []}
     for v in videos:
         eb = v.get("editor_brief") or {}
+        if eb.get("kind") == "photos":   # photos for a carousel (2026-12-17): they go on its slides, not into an edit
+            continue
         if v["status"] == "ready_to_edit" and not v.get("editor_id") and not eb.get("humanEditor"):
             if v["id"] in pending_clips:
                 continue
@@ -986,6 +1136,12 @@ def ask_for_edit(sb, c, v, revise=False, notes=None):
                # team to understand what i want is by learning when i request changes and why. I will help with that."
                + f"\n**Learn from every note** (Tait's rule): for each note, write one line in `clients/{slug}/team-room/feedback-log.md`: what he asked, **why** (his words; if he didn't say why, ask him through the Team Lead in one short question), and what you changed. If the note changes how {c['name']}'s videos should look, sound or move, update their editing guidelines so the next edit starts right: `{bridge_cmd()} doc get --client {slug} --kind editing_guidelines` → change only that point, add a line under **Changes from Tait's reviews** at the bottom (date, his words, what changed) → `{bridge_cmd()} doc put --client {slug} --kind editing_guidelines --file <it> --status approved`. Only his own notes go in this way; anything you're guessing goes to him as a question. Then add it to your own rules.\n")
 
+    eb = v.get("editor_brief") or {}
+    if eb.get("clientNote"):   # Tait, 2026-12-17: "edit it based on their notes" (skill client-notes)
+        fix += (f"\n**The client's note on this video** (read it with the `client-notes` skill and edit to it): \"{eb['clientNote']}\""
+                + (f" Planned for {eb['clientNoteDate']['date']}." if eb.get("clientNoteDate") else "") + "\n")
+    if eb.get("kind") == "broll":
+        fix += "\n**B-roll** (Tait, 2026-12-17): always text on screen (the card's script is the words), the clips in order, simple and clean.\n"
     desc = f"""**{c['name']}**: {what} for **{v.get('title')}** (card `{v['id']}`). Unify the System stage 7. You lead; the **Motion Graphics Designer** builds graphics, the **Content Reviewer** checks every render (their checklist) before it goes to Tait.
 {fix}
 1. `{bridge_cmd()} card get --id {v['id']}` (the script, outline, hook, dates) and the client's **approved** editing guidelines: `{bridge_cmd()} doc get --client {slug} --kind editing_guidelines`, plus brand guidelines and the feedback log.
@@ -1330,7 +1486,10 @@ def check(sb, verbose=True):
     except Exception as e:
         log.append(f"telegram: {e}")
     try:
-        active = sb.select("social_clients", "select=id,name,slug,created_at&status=eq.active")
+        try:
+            active = sb.select("social_clients", "select=id,name,slug,created_at,personal_brand&status=eq.active")
+        except RuntimeError:   # before migration 041
+            active = sb.select("social_clients", "select=id,name,slug,created_at&status=eq.active")
         plans = sb.select("social_monthly_plans", "select=client_id,month")
     except RuntimeError:
         active = None
@@ -1379,6 +1538,10 @@ def check(sb, verbose=True):
         log += move_footage(sb, st)
     except Exception as e:
         log.append(f"footage: {e}")
+    try:   # a client's note on a dropped video sets its post date (Tait, 2026-12-17)
+        log += schedule_client_notes(sb)
+    except Exception as e:
+        log.append(f"client notes: {e}")
     try:
         log += copy_finished(sb, st)
     except Exception as e:
@@ -1963,8 +2126,9 @@ def main(argv=None):
     iv.add_argument("--add", action="store_true", help="add --email as another person on their team (keeps the contact); again to resend theirs")
     il = sub.add_parser("ideas"); il.add_argument("action", choices=["list"]); il.add_argument("--client", required=True); il.add_argument("--status"); il.add_argument("--starred", action="store_true", help="only Tait's starred ideas")
     il.add_argument("--needs-pack", action="store_true", help="only open ideas with no pack yet (migration 044)")
-    pp = sub.add_parser("plan"); pp.add_argument("action", choices=["put"]); pp.add_argument("--client", required=True)
-    pp.add_argument("--month", required=True, help="YYYY-MM"); pp.add_argument("--file", required=True); pp.add_argument("--brief")
+    pp = sub.add_parser("plan"); pp.add_argument("action", choices=["put", "slots"]); pp.add_argument("--client", required=True)
+    pp.add_argument("--month", required=True, help="YYYY-MM"); pp.add_argument("--file"); pp.add_argument("--brief")
+    pp.add_argument("--mix", help='slots: e.g. "talking_head=2 broll=2 carousel=2" (default: their Format Fit, else 2/2/2)')
     yt = sub.add_parser("youtube"); yt.add_argument("action", choices=["outliers"]); yt.add_argument("--query", required=True)
     yt.add_argument("--days", type=int, default=180); yt.add_argument("--max", type=int, default=25)
     rp = sub.add_parser("reminders", help="'Post this now' reminders: what's coming (due) or run one round now (run)")
@@ -2099,7 +2263,15 @@ def main(argv=None):
         for r in rows:
             print(json.dumps(r, default=str))
         print(f"{len(rows)} idea(s).", file=sys.stderr)
+    elif a.cmd == "plan" and a.action == "slots":
+        # The small-business month (Tait, 2026-12-17): a date and a kind for every post.
+        mix, fitted = (small_biz.parse_mix(a.mix), True) if a.mix else client_mix(a.client)
+        slots = small_biz.plan_slots(a.month[:7] + "-01", mix)
+        print(json.dumps({"client": a.client, "month": a.month[:7], "mix": mix,
+                          "mix_from": "--mix" if a.mix else ("format-fit.md" if fitted else "default 2/2/2"),
+                          "slots": [dict(s_, weekday=dt.date.fromisoformat(s_["post_date"]).strftime("%A")) for s_ in slots]}, indent=2))
     elif a.cmd == "plan":
+        if not a.file: sys.exit("--file <plan.json> needed")
         c = client_by_slug(sb, a.client)
         month = a.month[:7] + "-01"
         items = json.loads(pathlib.Path(a.file).read_text())

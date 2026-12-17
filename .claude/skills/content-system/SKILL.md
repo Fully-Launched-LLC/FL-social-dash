@@ -1,6 +1,6 @@
 ---
 name: content-system
-description: Tait's whole AI social media system, start to finish, from one command. "New client: <name>, <website>, <industry>, <call transcript>" sets the client up, learns the industry and writes their voice memo questions. "Build content for <client>" (after their voice memo transcript is in) runs research, builds the three documents (Identity, Customer Data, Research) and turns them into content ideas with hook, outline, script and a question to ask, ready for the calendar. Also "add viral scripts" and "status of <client>". Use whenever Tait starts a new client, sends a voice memo transcript, asks for content for a client, or asks where a client is in the process.
+description: Tait's whole AI social media system, start to finish, from one command. Small local businesses (Tait, 2026-12-17) get Part C - Format Fit, then a month of 2 talking heads + 2 B-roll + 2 carousels a week (small-biz-plan), with client notes read by client-notes. "New client: <name>, <website>, <industry>, <call transcript>" sets the client up, learns the industry and writes their voice memo questions. "Build content for <client>" (after their voice memo transcript is in) runs research, builds the three documents (Identity, Customer Data, Research) and turns them into content ideas with hook, outline, script and a question to ask, ready for the calendar. Also "add viral scripts" and "status of <client>". Use whenever Tait starts a new client, sends a voice memo transcript, asks for content for a client, or asks where a client is in the process.
 ---
 
 # content-system
@@ -9,6 +9,17 @@ The one place the whole system runs from. Tait types one of the commands
 below; this skill runs every step in order, using the other skills, and
 stops only at the two places a human has to decide (his review of the
 documents, and his pick of ideas for the calendar).
+
+**The direction (Tait, 2026-12-17).** Fully Social is a $300 to $500 a
+month service that helps small local businesses become known in their
+local community by sharing their story. **Consistency, not virality.** Each
+business client gets **6 posts a week: 2 talking heads, 2 B-roll (always
+text on screen; the slot can be a skit or fun video) and 2 carousels**,
+films the month in about 2 hours, reviews it in about 2 hours and posts it
+themselves. Where older steps below talk about viral scripts, outliers or
+retention tricks, they're optional tools for packaging, never the goal;
+this direction wins where they conflict. Tait wants to be hands-off: the
+plan comes from the system and the client's own answers.
 
 The rules of CLAUDE.md hold the whole way: substance only from the client's
 own words, research decides packaging only, never invent a fact, no em
@@ -20,7 +31,9 @@ dashes, Tait approves before anything reaches the client.
 |---|---|
 | **New client:** name, website, industry, call transcript (optional), contact name and email | Part A: steps 1 to 4 |
 | **Build content for <client>** (with the voice memo transcript pasted, or "it's in the dashboard") | Part B: steps 5 to 10 |
-| **More content for <client>** | Steps 6 (refresh research if older than 30 days), 9 and 10 |
+| **More content for <client>** | Steps 6 (refresh research if older than 30 days), 9 and 10 (a business client: Part C) |
+| **Plan <client>'s month** / **first week for <client>** (a business) | Part C |
+| A client note, dropped video or review feedback | the `client-notes` skill |
 | **Add viral scripts** | the `viral-script-library` skill |
 | **Status of <client>** | the checklist below, filled in from the files |
 
@@ -126,6 +139,33 @@ edits the post in the box, adds a photo from their camera roll, and
 **Approve post** (straight to Content to post) or **Reject the idea** (with
 a note, back to Scripting: write a new one). Tait copies it from **Content
 to post** and marks it posted (posting stays manual).
+
+## Part C: a small business month (Tait, 2026-12-17)
+
+For every business client (not the personal brands, which keep 10b). After
+step 9 (Tait's OK on the documents):
+
+**11. Format Fit** → skill `format-fit`. From their Filming answers, camera
+comfort, time, who films, how visual the work is and their inspiration:
+the recommended weekly split (default 2 talking heads, 2 B-roll, 2
+carousels), why, and the filming plan, in
+`clients/<slug>/team-room/format-fit.md` (private) and on the Content
+research document. A recommendation; Tait can overrule it.
+
+**12. The month** → skill `small-biz-plan`. `bridge.py plan slots --client
+<slug> --month YYYY-MM` gives every post date and its kind; the client's
+own ideas (Ideas tab) go first; talking heads get a question, hook,
+outline and short script in their words; B-roll gets 5 to 7 simple clips
+and its on-screen text plus an example video; carousels get slides that
+each name their photo (onboarding photos first, a `photos` card on To Film
+for the rest); every card has a filming group so the month is one or two
+sessions. One JSON → `bridge.py cards add` → Tait's **Scripts to review**
+(Approve all). Each month after that, the bridge asks for it on the 10th.
+
+**13. Notes and feedback** → skill `client-notes`. A video dropped with a
+note gets its post date from the note (the bridge does it; date and
+weekday checked) and is edited to the note; review comments are fixed
+exactly; ideas and preferences go into the next month.
 
 **After filming and posting:** the feedback loop (Apify reading the
 client's own post views every 30 days) isn't built yet; Tait decided to set

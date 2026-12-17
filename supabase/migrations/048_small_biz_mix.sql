@@ -1,0 +1,19 @@
+-- 048: the small-business mix (Tait, 2026-12-17). Safe to re-run. Run after 047.
+--
+-- "Each client gets 6 posts per week: 2 carousels + 2 talking heads + 2
+-- B-roll." posts_per_week (migrations 042/043) counts VIDEOS: it drives the
+-- Posting plan, the filming nudges and the "Post this now" reminders, and
+-- carousels live in social_carousels, planned on top of it by the bridge
+-- (bridge/small_biz.py, skill small-biz-plan). So a 2/2/2 client is 4
+-- videos a week (Mon, Tue, Thu, Fri) + 2 carousels (Wed, Sat).
+--
+-- No new columns: a video card's kind (talking_head / broll / photos /
+-- event), its B-roll clip list and a client's note on a dropped video live
+-- in editor_brief (kind, brollShots, clientNote), which only operators and
+-- the bridge write. The client's Format Fit (a different weekly split) is
+-- a private file the bridge reads, clients/<slug>/team-room/format-fit.md.
+--
+-- Azady Soap, the test client, was set to 7 videos a week before the mix
+-- was decided. Only changes it while it's still 7, so a re-run never
+-- overwrites a target changed later on Clients → Edit.
+update social_clients set posts_per_week = 4 where slug = 'azady-soap' and posts_per_week = 7;

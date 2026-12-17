@@ -36,6 +36,21 @@ last.
 
 ## Core principles — do not violate these
 
+**Tait's direction, 2026-12-17 (read with everything below).** Fully
+Social is now a $300 to $500 a month service that helps small local
+businesses become known in their local community by sharing their story.
+The goal is **consistency, not virality**: steady, on-brand posts every
+week, no trend chasing. Each business client gets **6 posts a week: 2
+talking heads, 2 B-roll (always with text on screen) and 2 carousels**
+(a Format Fit check can recommend a different split per client), films a
+month in about 2 hours, reviews it in about 2 hours, and posts it
+themselves. Tait wants to be hands-off: the plan comes from the system and
+the client's own answers. Where the older emphasis below on virality, the
+V.I.D. hook, outlier formats or retention tricks conflicts with this, this
+direction wins; those stay available as optional packaging tools, and the
+principles about the client's own words, never inventing facts and the
+human gates still hold. The history below is kept as it was written.
+
 1. **Substance comes from the client's own words** — sales calls, objections,
    DMs, voice notes. Research (`research-sweep`) determines packaging only:
    format, hook shape, structure. Never invert this. It's why most agency
@@ -427,7 +442,9 @@ fully-social-os/
                                (social_clients.posts_per_week: the
                                Posting plan's target; Grad Gig 5), 043
                                (post_time on cards and clients,
-                               post_timezone: "Post this now" reminders)
+                               post_timezone: "Post this now" reminders),
+                               048 (small-business mix: posts_per_week
+                               counts videos; Azady Soap 7 -> 4)
     crm/                       013_team_only_access.sql: the CRM's team-only
                                RLS fix (same Supabase project), with its test
   api/                        Vercel serverless functions (no npm deps):
@@ -463,7 +480,22 @@ industries, Reddit; plus the 10 best frameworks from the library) →
 voice profile, story bank; replaces "Your Voice") → Tait reviews →
 `content-engine` (tasteful-content plus frameworks: Hook / Outline /
 Script sized by format / Ask on camera, checked by
-`scripts/check_ideas.py`) → Tait picks → calendar. Tait's private viral
+`scripts/check_ideas.py`) → Tait picks → calendar. **Small local
+businesses** (Tait, 2026-12-17) go a simpler way after the documents:
+`format-fit` (their recommended weekly split from the onboarding Filming
+answers, camera comfort, time, who films and inspiration; a `Mix:` line in
+the private `clients/<slug>/team-room/format-fit.md`, default 2 talking
+heads + 2 B-roll + 2 carousels) → `small-biz-plan` (`bridge.py plan slots`
+gives each post date its kind; client ideas first, into the next month;
+talking heads = a question to answer, hook, outline, short script in the
+owner's words; B-roll = 5 to 7 simple clips + on-screen text + an example
+video to copy; carousels = their story, every slide naming its photo;
+filming grouped by place so the month is one or two sessions) → one
+`bridge.py cards add` → Tait's Scripts to review. On the 10th the bridge
+asks for this month instead of the 20-idea plan for any client that isn't
+a personal brand. Client notes, dropped videos and review feedback are
+read with `client-notes`. For these clients the viral library and
+retention rules below are optional tools. Tait's private viral
 script library (`viral-script-library`) lives in Drive → Operator Only →
 Viral Script Library, cached in gitignored `library/`. Every script
 also follows Tait's retention rules, tension loops
@@ -545,7 +577,24 @@ one per line. Set in the operator's Edit content card form (under the hook),
 by `cards add` / `card put` (`example_url`), or pasted right on the operator's card view (the **Example viral reel** section is always there, with a Save link box); shown as **Watch the example**
 on the operator card, the client's card and the editor's card. No migration:
 clients already read the row, only operators write editor_brief
-(`tests/example-reel.test.mjs`). The personal brands (Matteo Warren, Elias O'Neill, Luke Bothun,
+(`tests/example-reel.test.mjs`). **Small-business cards** (Tait,
+2026-12-17; `bridge/small_biz.py`, no new columns): `cards add` items can
+carry `kind` → `editor_brief.kind` (`talking_head`, needs camera questions;
+`broll`, needs 5 to 7 clips in `broll_shots` → `editor_brief.brollShots`
+and its on-screen text as the script, warns without an example video;
+`photos`, photos to take for a carousel, `film_by` and no post date, never
+sent to the editor; `event`, film it when it happens), `filming_group` →
+`editor_brief.filmGroup`, `idea_id` → `editor_brief.ideaId` (the idea is
+marked used), and `"type": "carousel"` items (slides `{text, photo}`, every
+slide naming its photo, plus caption) go into `social_carousels` as ideas.
+**A client's note on a dropped video** (`editor_brief.clientNote`, from the
+portal's Ideas tab): every loop the bridge (`schedule_client_notes`) reads
+the date in it ("Saturday, January 31st", "1/9", "the 3rd", "this Friday",
+"tomorrow"), sets `post_date` and the edit due (7 days before, sooner when
+close), saves `editor_brief.clientNoteDate` and a line for the client in
+`editor_brief.clientNoteReply`, and texts Tait when the weekday doesn't
+match the date (the date wins: Jan 31 2027 is a Sunday), the day has passed
+or it's under 3 days away. The note also goes into the edit job. The personal brands (Matteo Warren, Elias O'Neill, Luke Bothun,
 Tait Allen; created 2026-11-04, all film their own videos) get 20 videos
 (LinkedIn, Facebook, Instagram) and 20 LinkedIn posts a month, one of
 each per weekday.
@@ -1054,11 +1103,13 @@ listed client gets, after 8am their time (`CLIENT_TZ_<SLUG>` hours from
 UTC in bridge.env, Manila when unset), at most one filming email a day
 through `/api/notify-film`: on **Mondays** "Film these 5 this week" (the
 soonest videos on their To film tab, as many as `posts_per_week`, 5 when
-unset; late ones first and marked; "+ N more"), and **the day before a
+unset; `posts_per_week` counts videos only, so a 2/2/2 business is 4 and
+its carousels are planned on top, migration 048; late ones first and marked; "+ N more"), and **the day before a
 film-by day** "Reminder: film these tomorrow". For `FILM_NUDGE_CLIENTS`
 (bridge.env, default `grad-gig`): a **missed film-by day** moves just that
-card to the first open posting day at least 10 days out (weekdays, one a
-day, never more than `posts_per_week` in a week, never Dec 24/25/31 or Jan
+card to the first open posting day at least 10 days out (that cadence's
+days, `CADENCE_DAYS`: 5 = weekdays, 4 = Mon/Tue/Thu/Fri; one a day, never
+more than `posts_per_week` in a week, never Dec 24/25/31 or Jan
 1; film by P−10, edit by P−7; noted in `editor_brief.filmMoves`) and texts
 Tait; **2+ videos behind** texts Tait ("Luke is 3 videos behind…", every 3
 days at most); and **under 3 weeks of scheduled content** (at
