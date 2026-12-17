@@ -189,33 +189,37 @@ await db.exec(`insert into social_videos (client_id,title,hook,outline,body,film
 const tp = await openPage("clients/portal.html", CL, "https://fl.test/clients/newco?tour=1");
 const tc = () => tp.d.getElementById("tourCard");
 const ringed = () => { const s = tp.d.getElementById("tourSpot"); return s && s.style.display !== "none"; };
-chk("the portal opens with a walkthrough, starting at To Do", !!tc() && tc().querySelector("h2").textContent === "To Do" && tc().textContent.includes("Step 1 of 14") && /To film.*To review/.test(tc().textContent) && ringed(), tc() && tc().textContent);
+chk("the portal opens with a walkthrough, starting at To Film", !!tc() && tc().querySelector("h2").textContent === "To Film" && tc().textContent.includes("Step 1 of 19") && /about 2 hours/.test(tc().textContent) && ringed(), tc() && tc().textContent);
 chk("…and drops ?tour=1 from the address, so a reload doesn't repeat it", !tp.w.location.search.includes("tour"));
 const seen = [], text = {}, onPage = {};
 const practice = {};
-for (let k = 0; k < 14; k++) {
+for (let k = 0; k < 19; k++) {
   const h = tc().querySelector("h2").textContent;
   seen.push(h); text[h] = tc().textContent;
   const box = tp.d.getElementById("videoModalBox"), open = !tp.d.getElementById("videoModalRoot").classList.contains("hidden");
-  if (open && box.classList.contains("modal-wide")) practice[h] = { title: box.querySelector("h2").textContent, comments: box.querySelectorAll(".rv-note").length, marks: box.querySelectorAll(".rv-mark").length, del: box.querySelectorAll(".rv-del").length, reply: !!box.querySelector(".rv-reply"), version: !!box.querySelector(".rv-version"), screen: !!box.querySelector(".rv-demo-screen") };
-  onPage[h] = tp.d.querySelector(".view.active").id + (h === "To film" ? ":" + tp.d.querySelector("#videoTabs .chip.active").dataset.tab : "");
+  if (open && box.classList.contains("modal-wide")) practice[h] = { title: box.querySelector("h2").textContent, comments: box.querySelectorAll(".rv-note").length, del: box.querySelectorAll(".rv-del").length,
+    src: (box.querySelector("video.rv-video") || {}).src || "", ringed: (tp.d.getElementById("tourSpot") || {}).style?.display !== "none" };
+  onPage[h] = tp.d.querySelector(".view.active").id;
   tc().querySelector("[data-tour-next]").click(); await settle();
 }
-chk("it walks To Do, To film, a card, Upload footage, film it your way, To review, the review steps, opting out of reviewing, Content Calendar (no Documents, no footage folder)",
-  seen.join("|") === "To Do|To film|Each card is one video|Upload footage on each card|Film it your way|To review|Watch it here|Read the feedback|Comment on any moment|Change your comments|Send changes, or approve|When it comes back|Or skip reviewing|Content Calendar", seen);
-const pw = practice["Watch it here"] || {};
-chk("no finished video yet: the review steps run in a practice window (pretend player, two sample comments with marks, a reply, delete buttons, versions)",
-  pw.title === "Practice: review a video" && pw.screen && pw.comments === 2 && pw.marks === 1 && pw.reply && pw.del === 2 && pw.version, practice);
-chk("…every review step is inside it, and it explains reading feedback, deleting a comment and versions",
-  ["Read the feedback", "Comment on any moment", "Change your comments", "Send changes, or approve", "When it comes back"].every(h => practice[h] && practice[h].title === "Practice: review a video")
-  && /Reply/.test(text["Read the feedback"]) && /✕/.test(text["Change your comments"]) && /v2/.test(text["When it comes back"]), practice);
+const REVIEW_STEPS = ["2. Watch it", "3. Pause where you want a change", "4. Check the playhead", "5. Type it", "6. Add comment", "7. Whole video", "8. Send", "9. Or approve", "Your comments"];
+chk("it walks To Film (its groups, a card, uploading), To Review, the 9 review steps one by one, opting out, Ready to Post, Ideas, Content Calendar (no Documents, no footage folder)",
+  seen.join("|") === ["To Film", "Talking heads", "Each card is one video", "Upload on each card", "To Review", "1. Open a video", ...REVIEW_STEPS, "Or skip reviewing", "Ready to Post", "Ideas", "Content Calendar"].join("|"), seen);
+const pw = practice["2. Watch it"] || {};
+chk("no finished video yet: the review steps run in a practice window that plays a real sample video, with one sample comment",
+  pw.title === "Practice: review a video" && /\/assets\/sample\/practice-video\.mp4$/.test(pw.src) && pw.comments === 1 && pw.del === 1, practice);
+chk("…every review step is inside it", REVIEW_STEPS.every(h => practice[h] && practice[h].title === "Practice: review a video"), practice);
+chk("…each step says one thing, in Tait's words",
+  /Press play and watch the whole video/.test(text["2. Watch it"]) && /Pause right there/.test(text["3. Pause where you want a change"]) && /dot on the bar/.test(text["4. Check the playhead"])
+  && /box on the right/.test(text["5. Type it"]) && /Don't click Send yet/.test(text["6. Add comment"]) && /like the music/.test(text["7. Whole video"])
+  && /Send changes to the editor/.test(text["8. Send"]) && /Approve video/.test(text["9. Or approve"]) && /Click a video under/.test(text["1. Open a video"]), text);
 chk("…and the practice window saves nothing", (await db.query("select count(*)::int n from social_video_comments")).rows[0].n === 0);
-chk("…opening each page and tab as it goes", onPage["To film"] === "view-videos:film" && onPage["Content Calendar"] === "view-calendar", onPage);
+chk("…opening each tab as it goes", onPage["To Film"] === "view-film" && onPage["To Review"] === "view-review" && onPage["Ready to Post"] === "view-post" && onPage["Ideas"] === "view-ideas" && onPage["Content Calendar"] === "view-calendar", onPage);
 chk("…explains the hook, outline and script, uploading on each card, and filming it their way",
-  /Hook.*Outline.*Script/s.test(text["Each card is one video"]) && /its own card/.test(text["Upload footage on each card"]) && /script.*outline.*question/is.test(text["Film it your way"]));
+  /Hook.*Outline.*Script/s.test(text["Each card is one video"]) && /script.*outline.*question/is.test(text["Each card is one video"]) && /Upload footage/.test(text["Upload on each card"]));
 chk("then: bookmark social.fullylaunched.com (this site) to come back and sign in", tc().textContent.includes("Bookmark this page") && tc().textContent.includes("fl.test") && /email and the password/.test(tc().textContent));
 tc().querySelector("[data-tour-done]").click();
-chk("Got it closes it, back on To Do", !tc() && !tp.d.getElementById("tourVeil") && !tp.d.getElementById("tourSpot") && tp.d.querySelector(".view.active").id === "view-videos");
+chk("Got it closes it, back on To Film", !tc() && !tp.d.getElementById("tourVeil") && !tp.d.getElementById("tourSpot") && tp.d.querySelector(".view.active").id === "view-film");
 const noTour = await openPage("clients/portal.html", CL, "https://fl.test/clients/newco");
 chk("no walkthrough on a normal visit", !noTour.d.getElementById("tourCard"));
 

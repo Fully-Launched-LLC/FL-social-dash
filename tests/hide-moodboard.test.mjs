@@ -33,7 +33,8 @@ const ev = await openPage("clients/portal.html", CL, "https://fl.test/clients/ev
 chk("Evercoat's portal has no Moodboard tab", !ev.d.querySelector('.nav-item[data-view="moodboard"]') && !!ev.d.querySelector('.nav-item[data-view="calendar"]'));
 chk("no page errors (Evercoat)", !ev.ui.errors.length, ev.ui.errors);
 const gg = await openPage("clients/portal.html", CL2, "https://fl.test/clients/grad-gig");
-chk("other clients keep it", !!gg.d.querySelector('.nav-item[data-view="moodboard"]'));
+// Since 2026-12-17 no client portal has a Moodboard tab (the five tabs).
+chk("other clients don't have it either now", !gg.d.querySelector('.nav-item[data-view="moodboard"]') && !gg.d.getElementById("view-moodboard"));
 const opv = await openPage("clients/portal.html", OP, "https://fl.test/clients/evercoat-painting");
 chk("the operator viewing Evercoat's portal doesn't see it either", !opv.d.querySelector('.nav-item[data-view="moodboard"]'));
 

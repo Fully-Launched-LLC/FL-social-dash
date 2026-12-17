@@ -19,10 +19,13 @@
   <div class="brand"><span class="brand-mark" role="img" aria-label="Fully Launched"><picture><source media="(prefers-reduced-motion: reduce)" srcset="/assets/motion/logo-rocket.png"><img class="brand-rocket" src="/assets/motion/logo-rocket.webp" alt=""></picture><img src="/assets/motion/logo-wordmark.png" alt=""></span><span class="brand-sub" id="brandName"></span></div>
   <div class="sync-badge" id="authUserBadge"></div>
   <div class="sync-badge" id="operatorBadge" style="display:none">Viewing as operator</div>
-  <div class="nav-item active" data-view="videos">To Do</div>
-  <div class="nav-item" data-view="calendar">Content Calendar</div>
-  <div class="nav-item" data-view="ideas" id="ideasNav" style="display:none">Idea Drop</div>
-  <div class="nav-item" data-view="moodboard" id="moodNav">Moodboard</div>
+  <!-- Five tabs, each with its count (Tait, 2026-12-17: "simplify it and not
+       make so many clicks"). To Do and Moodboard are gone. -->
+  <div class="nav-item active" data-view="film" data-label="To Film">To Film<span class="n" id="navFilmN" title="Videos to film">0</span></div>
+  <div class="nav-item" data-view="review" data-label="To Review">To Review<span class="n" id="navReviewN" title="Videos to review">0</span></div>
+  <div class="nav-item" data-view="post" data-label="Ready to Post">Ready to Post<span class="n" id="navPostN" title="Ready for you to post">0</span></div>
+  <div class="nav-item" data-view="ideas" data-label="Ideas">Ideas<span class="n" id="navIdeasN" title="Ideas and videos you sent that we're working on">0</span></div>
+  <div class="nav-item" data-view="calendar" data-label="Content Calendar">Content Calendar<span class="n" id="navCalN" title="Posts in the next 7 days">0</span></div>
   <div class="nav-item" data-view="documents" id="docsNav" style="display:none">Documents</div>
 </nav>
 
@@ -30,53 +33,69 @@
 
   <div id="operatorBanner"></div>
   <div id="loadError"></div>
+  <div id="onboardBanner"></div>
 
-  <section class="view active" id="view-videos">
-    <div id="onboardBanner"></div>
-    <div class="page-head"><h1>To Do</h1></div>
-    <div class="chip-row" id="videoTabs"></div>
-    <div id="allClear"></div>
-
+  <!-- To Film: the whole month at once, grouped by where you'll be. -->
+  <section class="view active" id="view-film">
+    <div class="page-head"><h1>To Film</h1><p>Everything to film this month, on one page. Film one group at a time and you'll be done in about 2 hours.</p></div>
+    <div id="filmProgress"></div>
     <div data-panel="film">
-      <p class="meta panel-help" style="margin:8px 0 12px">Film each one your way: read the script, follow the outline, or just answer its question. Then tap <b>Upload footage</b>, add the clips, and tap <b>Video has been filmed</b>.</p>
-      <div class="chip-row" id="filmCats" style="display:none"></div>
+      <p class="meta panel-help" style="margin:8px 0 12px">On each card: read how to film it, film it, then tap <b>Upload footage</b> on that card and <b>Video has been filmed</b>.</p>
       <div id="listToFilm"></div>
     </div>
+  </section>
 
-    <div data-panel="review" style="display:none">
-      <p class="meta panel-help" style="margin:8px 0 12px">Approve each one, or ask for changes.</p>
+  <section class="view" id="view-review">
+    <div class="page-head"><h1>To Review</h1><p>Your finished videos. Watch each one, then approve it or ask for changes.</p></div>
+    <div data-panel="review">
+      <p class="meta panel-help" style="margin:8px 0 12px">Tap <b>Review the video</b> to watch it. Pause anywhere to leave a comment, then send your changes or approve it.</p>
       <div id="listReview"></div>
       <div id="reviewOptOut"></div>
     </div>
   </section>
 
-  <!-- Moodboard: its own page for the client and Tait (Tait, 2026-10-22:
-       "i want moodboard to be its own tab on the left… one big moodboard
-       where clients can drag and drop screenshots"). -->
-  <section class="view" id="view-moodboard">
-    <div class="page-head"><h1>Moodboard</h1></div>
-    <div id="portalMood"></div>
+  <!-- Ready to Post: the client posts their own videos (Tait, 2026-12-17). -->
+  <section class="view" id="view-post">
+    <div class="page-head"><h1>Ready to Post</h1><p>Approved and ready. Download the video, pick a caption, post it, then tap <b>Mark posted</b>.</p></div>
+    <div id="howToPost"></div>
+    <div id="listPost"></div>
   </section>
 
-  <!-- Operators only (Tait, 2026-10-15): clients never see documents. -->
-  <section class="view" id="view-documents">
-    <div class="page-head"><h1>Documents</h1><p>Only you can see this page. The client's portal has no Documents page, and their login can't read these (migration 019).</p></div>
-    <div class="card"><div id="docsList"></div></div>
-  </section>
-
-
-  <!-- Idea Drop (041; Tait, 2026-11-05; just a video drop since 2026-12-14):
-       the personal brands drop a video here. Each becomes its own card,
-       straight into editing; the file lands in their "06 Random Video Dump"
-       Drive folder. Only clients with personal_brand on. -->
+  <!-- Ideas, for every client (Tait, 2026-12-17): write an idea, or drop a
+       video you filmed with a note. Both go to the AI team (social_ideas,
+       source 'client'; social_client_random_video with editor_brief.clientNote). -->
   <section class="view" id="view-ideas">
-    <div class="page-head"><h1>Idea Drop</h1><p>Filmed something? Drop the video here. We'll edit it and send it back for your OK, like any other video.</p></div>
-    <label class="dropzone dump-drop" id="dumpDrop">
-      <b>Drag and drop a video here</b>
-      <div class="meta" style="margin-top:6px">or tap to choose one from your phone or computer. Each video you add becomes its own post.</div>
-      <input type="file" id="dumpFile" accept="video/*" multiple hidden>
-    </label>
-    <div class="meta" id="dumpMsg" style="min-height:1.2em;margin-bottom:12px"></div>
+    <div class="page-head"><h1>Ideas</h1><p>Have an idea, or filmed something on your own? Send it here and we'll make it part of your plan.</p></div>
+    <div class="idea-grid">
+      <div class="card idea-box" id="ideaForm">
+        <h3>Write an idea</h3>
+        <textarea id="ideaText" rows="4" placeholder="I want to make a video talking about the time in my life when..."></textarea>
+        <div class="idea-q">
+          <b>Is there a video that inspired you?</b>
+          <div class="idea-yn">
+            <label><input type="checkbox" id="ideaInspYes"> Yes</label>
+            <label><input type="checkbox" id="ideaInspNo"> No</label>
+          </div>
+          <div id="ideaLinkWrap" style="display:none">
+            <input type="url" id="ideaLink" placeholder="Paste the link to the video (Instagram, TikTok, YouTube...)">
+          </div>
+        </div>
+        <div class="idea-actions"><button class="primary" id="ideaSubmit">Submit idea</button><span class="meta" id="ideaMsg"></span></div>
+      </div>
+      <div class="card idea-box" id="dumpForm">
+        <h3>Drop a video</h3>
+        <p class="meta" style="margin:0 0 8px">Filmed something on your own? Drop it here. We'll edit it and send it to To Review.</p>
+        <label class="idea-label" for="dumpNote">Leave a note (optional)</label>
+        <textarea id="dumpNote" rows="2" placeholder="For example: I'd love to post this on Saturday, January 31st."></textarea>
+        <label class="dropzone dump-drop" id="dumpDrop">
+          <b>Drag and drop a video here</b>
+          <div class="meta" style="margin-top:6px">or tap to choose one from your phone or computer. Each video becomes its own post.</div>
+          <input type="file" id="dumpFile" accept="video/*" multiple hidden>
+        </label>
+        <div class="meta" id="dumpMsg" style="min-height:1.2em"></div>
+      </div>
+    </div>
+    <h3 class="sent-head">What you've sent us</h3>
     <div id="dumpList"></div>
   </section>
 
@@ -84,6 +103,12 @@
     <div class="page-head"><h1>Content Calendar</h1><p>Every video on the day it posts. Click one to see where it's at and what's next.</p></div>
     <div class="chip-row" id="calKey" style="margin-bottom:10px;gap:16px"></div>
     <div class="card"><div class="cal-grid" id="calGrid"></div></div>
+  </section>
+
+  <!-- Operators only (Tait, 2026-10-15): clients never see documents. -->
+  <section class="view" id="view-documents">
+    <div class="page-head"><h1>Documents</h1><p>Only you can see this page. The client's portal has no Documents page, and their login can't read these (migration 019).</p></div>
+    <div class="card"><div id="docsList"></div></div>
   </section>
 
 </main>
@@ -122,33 +147,37 @@ let HIDDEN_CONCEPTS = 0;    // operator view only: ideas the client can't see (s
 let BANKED_IDEAS = 0;       // operator view only: ideas in Content Ideas, not sent yet
 let IS_OPERATOR = false;
 let IS_MEMBER = false;      // someone else on the client's team, not the contact (039)
+let IDEAS = [];             // their own ideas (social_ideas, source 'client')
 const calState = { offset: 0 };
-let activeTab = null;      // "film" or "review"; first one with something in it
-// To film's category filter ("" = every category), kept per browser so a
-// filming day stays on its category after a refresh.
-let filmCategory = "";
-try { filmCategory = localStorage.getItem("fs-film-category") || ""; } catch (e) {}
+let ROUTE = null;           // initRouter's activate(view)
 
 const filmedBy = v => filmedByOf(v, CLIENT.client_system);
 
-// To Do holds only what the client has to do, in two tabs (Tait,
-// 2026-10-15): To film (videos they film) and To review (ideas we'll make,
-// waiting for their OK, and finished videos to approve). Nothing to do:
-// both are empty and nothing else shows. Everything else is on the
-// Content Calendar.
+// Five tabs on the left (Tait, 2026-12-17), each with a count:
+// To Film (videos they film), To Review (ideas we'll make, waiting for
+// their OK, and finished videos to approve), Ready to Post (approved: they
+// post it themselves), Ideas, Content Calendar. It opens on the first of
+// To Film / To Review with something waiting, else To Film.
 const needsFilming = v => !isLinkedInPost(v) && filmedBy(v) === "client" && ["concept_pending", "to_film", "filmed"].includes(v.status);
 const ideaToApprove = v => !isLinkedInPost(v) && filmedBy(v) === "us" && v.status === "concept_pending";
 // A LinkedIn post waiting for their OK (040): edit it, add a photo, approve or reject.
 const postToApprove = v => isLinkedInPost(v) && v.status === "concept_pending";
 const toReview = v => ideaToApprove(v) || postToApprove(v) || v.status === "client_review";
+const toPost = v => v.status === "ready_to_post";
 const TABS = [
-  { key: "film",   label: "To film",   match: needsFilming },
-  { key: "review", label: "To review", match: toReview },
+  { key: "film",   label: "To Film",       match: needsFilming },
+  { key: "review", label: "To Review",     match: toReview },
+  { key: "post",   label: "Ready to Post", match: toPost },
 ];
 function videosInTab(key) {
   const vids = VIDEOS.filter(TABS.find(t => t.key === key).match);
-  return key === "review" ? vids.concat(CAROUSELS.filter(c => c.status === "client_review")) : vids;
+  if (key === "review") return vids.concat(CAROUSELS.filter(c => c.status === "client_review"));
+  if (key === "post") return vids.concat(CAROUSELS.filter(c => c.status === "approved"));
+  return vids;
 }
+// The tab it opens on: the first of To Film / To Review with something in it.
+const firstView = () => (TABS.slice(0, 2).find(t => videosInTab(t.key).length) || TABS[0]).key;
+const goView = view => { const n = document.querySelector(`.nav-item[data-view="${view}"]`); if (n && !n.classList.contains("active")) n.click(); };
 
 // One shared file serves every client — which one comes from the URL
 // (/clients/<slug>, or the older /clients/<slug>/portal.html; see
@@ -175,35 +204,104 @@ async function loadVideos() {
   const clips = ids.length ? await sbClient.from("social_footage").select("*").eq("kind", "raw").in("video_id", ids) : { data: [] };
   CLIPS = {};
   (clips.error ? [] : clips.data || []).forEach(f => { (CLIPS[f.video_id] = CLIPS[f.video_id] || []).push(f); });
-  await loadClientCarousels();
+  await Promise.all([loadClientCarousels(), loadIdeas()]);
   renderAll();
 }
 
-function renderAll() { renderOperatorBanner(); renderVideos(); renderCalendar(); renderDump(); }
+function renderAll() { renderOperatorBanner(); renderVideos(); renderPost(); renderCalendar(); renderDump(); renderNav(); }
 
-// ---------- Idea Drop (041): drop a video ----------
-// Each video dropped here: into the private 'footage' bucket at
-// <client>/random/..., then social_client_random_video makes its card
-// (straight into editing, edit by +7, posts +14) and its footage row. The
-// bridge on Tait's Mac moves the file into their "06 Random Video Dump"
-// Drive folder. An operator viewing the portal does the same with a
-// direct insert (operators can write cards and footage).
+// Each tab's count, on its right; "0" when nothing is waiting. The three
+// that need the client light up when they have something in them.
+function renderNav() {
+  const set = (id, n, lit) => { const el = document.getElementById(id); if (!el) return; el.textContent = String(n); el.classList.toggle("has", !!lit && n > 0); };
+  TABS.forEach(t => set("nav" + { film: "Film", review: "Review", post: "Post" }[t.key] + "N", videosInTab(t.key).length, true));
+  set("navIdeasN", ideasInProgress(), false);
+  const today = todayISO(), week = addDaysISO(today, 6);
+  set("navCalN", VIDEOS.concat(CAROUSELS).filter(v => v.postDate && v.postDate >= today && v.postDate <= week && v.status !== "posted").length, false);
+}
+
+// ---------- Ideas (Tait, 2026-12-17; every client) ----------
+// 1. Write an idea: words, then "Is there a video that inspired you?"
+//    Yes opens a link box. Saved in social_ideas (source 'client', the
+//    link in links); the AI team puts client ideas in NEXT month's plan.
+// 2. Drop a video they filmed, with a note ("I'd love to post this on
+//    Saturday, January 31st"): into the private 'footage' bucket at
+//    <client>/random/..., then social_client_random_video makes its card
+//    (straight into editing; the note in editor_brief.clientNote, which
+//    the AI team reads to edit and schedule it) and its footage row. The
+//    bridge on Tait's Mac moves the file into their "06 Random Video Dump"
+//    Drive folder. An operator viewing the portal does the same with a
+//    direct insert (operators can write cards, footage and ideas).
+// Before migration 047 only personal brands can do either (041); the page
+// says so instead of failing quietly.
 const isRandomVideo = v => (v.editorBrief || {}).source === "random_dump";
+async function loadIdeas() {
+  const { data, error } = await sbClient.from("social_ideas").select("*").eq("client_id", CLIENT.id).eq("source", "client").order("created_at", { ascending: false });
+  IDEAS = error ? [] : data || [];
+}
+const IDEA_STATUS = { new: "Got it: it goes into next month's plan", in_plan: "In next month's plan", approved: "Coming up: it'll be on your To Film soon",
+  used: "Made into a video", rejected: "Not this time" };
+const ideasInProgress = () => IDEAS.filter(i => ["new", "in_plan", "approved"].includes(i.status)).length
+  + VIDEOS.filter(v => isRandomVideo(v) && ["ready_to_edit", "with_editor", "in_review"].includes(v.status)).length;
+const notReadyYet = msg => /row-level security|not turned on|isn't turned on|Random Video Dump|function|schema cache/i.test(msg || "")
+  ? "This isn't switched on for your account yet. Email Tait at <a href=\"mailto:tait@fullylaunched.com\">tait@fullylaunched.com</a> and we'll sort it out."
+  : escapeHtml(msg || "Something went wrong.");
+// Their note on a dropped video (editor_brief.clientNote) and the AI
+// team's short answer (editor_brief.clientNoteReply, written by the bridge).
+const noteHtml = v => { const b = v.editorBrief || {};
+  return (b.clientNote ? `<div class="idea-body">Your note: ${escapeHtml(b.clientNote)}</div>` : "")
+    + (b.clientNoteReply ? `<div class="idea-body note-reply">Our reply: ${escapeHtml(b.clientNoteReply)}</div>` : ""); };
+const dayOf = ts => niceDate(String(ts || "").slice(0, 10) || todayISO());
 function renderDump() {
   const list = document.getElementById("dumpList");
-  if (!list || !CLIENT.personal_brand) return;
-  const mine = VIDEOS.filter(isRandomVideo).slice().reverse();
-  list.innerHTML = mine.length ? `<div class="card">${mine.map(v => `
+  if (!list) return;
+  const rows = IDEAS.map(i => ({ at: i.created_at || "", html: `
+      <div class="dump-row">
+        <div><b>Idea</b> <span class="meta">· ${escapeHtml(dayOf(i.created_at))}</span>
+          <div class="idea-body">${escapeHtml(i.body || i.title || "")}</div>
+          ${(i.links || []).filter(Boolean).map(u => `<a class="meta" href="${escapeHtml(u)}" target="_blank" rel="noopener">Video that inspired it</a>`).join(" ")}</div>
+        <span class="meta">${escapeHtml(IDEA_STATUS[i.status] || i.status)}</span>
+      </div>` }))
+    .concat(VIDEOS.filter(isRandomVideo).map(v => ({ at: v.createdAt || "", html: `
       <div class="dump-row" data-dump-open="${escapeHtml(v.id)}">
-        <div><b>${escapeHtml(v.title || "Random video")}</b>
-          <div class="meta">Added ${escapeHtml(niceDate(String(v.createdAt || "").slice(0, 10) || new Date().toISOString().slice(0, 10)))}</div></div>
+        <div><b>${escapeHtml(v.title || "Your video")}</b> <span class="meta">· ${escapeHtml(dayOf(v.createdAt))}</span>
+          ${noteHtml(v)}</div>
         <span class="meta">${escapeHtml(clientStage(v, "client"))}</span>
-      </div>`).join("")}</div>`
-    : `<p class="meta">Nothing here yet. Your random videos will show up here once you add them.</p>`;
+      </div>` })))
+    .sort((x, y) => String(y.at).localeCompare(String(x.at)));
+  list.innerHTML = rows.length ? `<div class="card">${rows.map(r => r.html).join("")}</div>`
+    : `<p class="meta">Nothing yet. Ideas and videos you send show up here, with where each one is.</p>`;
   list.querySelectorAll("[data-dump-open]").forEach(r => r.onclick = () => {
     const v = VIDEOS.find(x => x.id === r.dataset.dumpOpen);
     if (v) openCalendarVideo(v.id);
   });
+}
+function wireIdeas() {
+  const yes = document.getElementById("ideaInspYes"), no = document.getElementById("ideaInspNo"), wrap = document.getElementById("ideaLinkWrap");
+  if (!yes || yes.dataset.wired) return;
+  yes.dataset.wired = "1";
+  // Yes / No are one choice: ticking one unticks the other. Yes opens the link box.
+  yes.onchange = () => { if (yes.checked) no.checked = false; wrap.style.display = yes.checked ? "" : "none"; if (yes.checked) document.getElementById("ideaLink").focus(); };
+  no.onchange = () => { if (no.checked) { yes.checked = false; wrap.style.display = "none"; } };
+  document.getElementById("ideaSubmit").onclick = submitIdea;
+}
+async function submitIdea() {
+  const text = document.getElementById("ideaText"), msg = document.getElementById("ideaMsg"), btn = document.getElementById("ideaSubmit");
+  const yes = document.getElementById("ideaInspYes"), link = document.getElementById("ideaLink");
+  const body = text.value.trim(), url = yes.checked ? link.value.trim() : "";
+  if (!body) { text.focus(); msg.textContent = "Write your idea first."; return; }
+  if (yes.checked && !/^https?:\/\/\S+$/i.test(url)) { link.focus(); msg.textContent = "Paste the link to the video that inspired you (it starts with https://)."; return; }
+  btn.disabled = true; msg.textContent = "Sending…";
+  const title = body.split("\n")[0].slice(0, 80);
+  const { error } = await sbClient.from("social_ideas").insert({ client_id: CLIENT.id, title, body, links: url ? [url] : [], source: "client", status: "new",
+    created_by: IS_OPERATOR ? "operator" : "client" });
+  btn.disabled = false;
+  if (error) { msg.innerHTML = "That didn't send. " + notReadyYet(error.message); return; }
+  text.value = ""; link.value = ""; yes.checked = false; document.getElementById("ideaInspNo").checked = false;
+  document.getElementById("ideaLinkWrap").style.display = "none";
+  msg.textContent = "";
+  await loadIdeas(); renderDump(); renderNav();
+  showMessage("Thanks for the idea!", "We've got it. We'll build it into next month's plan, and it'll show up on your To Film when it's ready.");
 }
 function wireDump() {
   const drop = document.getElementById("dumpDrop"), input = document.getElementById("dumpFile");
@@ -216,12 +314,13 @@ function wireDump() {
 }
 let dumping = false;
 async function dumpVideos(files) {
-  const msg = document.getElementById("dumpMsg");
+  const msg = document.getElementById("dumpMsg"), noteEl = document.getElementById("dumpNote");
+  const note = noteEl ? noteEl.value.trim() : "";
   const list = Array.from(files).filter(f => /^video\//.test(f.type) || /\.(mov|mp4|m4v|avi|mkv|webm|3gp)$/i.test(f.name));
   if (!list.length) { msg.textContent = "That isn't a video. Drop a video file (from your camera roll, a .mov or .mp4)."; return; }
   if (dumping) { msg.textContent = "One moment: still uploading the last one."; return; }
   dumping = true;
-  let done = 0;
+  let done = 0, noteLost = false;
   try {
     for (let i = 0; i < list.length; i++) {
       const f = list[i];
@@ -229,22 +328,30 @@ async function dumpVideos(files) {
       await uploadToBucket("footage", path, f, pct => { msg.textContent = `Uploading ${list.length > 1 ? `${i + 1} of ${list.length}: ` : ""}${f.name}… ${pct}%`; });
       if (IS_OPERATOR) {
         const today = new Date(), plus = n => new Date(today.getTime() + n * 864e5).toISOString().slice(0, 10);
+        const brief = Object.assign({ source: "random_dump" }, note ? { clientNote: note } : {});
         const { data: card, error } = await sbClient.from("social_videos").insert({ client_id: CLIENT.id, title: "Random video: " + f.name.replace(/\.[A-Za-z0-9]{1,5}$/, "").slice(0, 80),
-          status: "ready_to_edit", content_type: "video", filmed_by: "client", platform: ["linkedin", "facebook", "instagram"], concept_approved_at: today.toISOString(),
-          editor_brief: { source: "random_dump" }, due_to_edit: plus(7), post_date: plus(14) }).select().single();
+          status: "ready_to_edit", content_type: "video", filmed_by: "client", platform: CLIENT.personal_brand ? ["linkedin", "facebook", "instagram"] : ["instagram", "facebook"], concept_approved_at: today.toISOString(),
+          editor_brief: brief, due_to_edit: plus(7), post_date: plus(14) }).select().single();
         if (error) throw error;
         const fe = (await sbClient.from("social_footage").insert({ client_id: CLIENT.id, video_id: card.id, kind: "raw", name: f.name, storage_path: path, uploaded_by_role: "operator" })).error;
         if (fe) throw fe;
       } else {
-        const { error } = await sbClient.rpc("social_client_random_video", { p_name: f.name, p_storage_path: path });
+        let { error } = await sbClient.rpc("social_client_random_video", { p_name: f.name, p_storage_path: path, p_note: note || null });
+        // Before 047 the function has no note: send the video without it.
+        if (error && /p_note|function|schema cache/i.test(error.message)) {
+          ({ error } = await sbClient.rpc("social_client_random_video", { p_name: f.name, p_storage_path: path }));
+          if (!error && note) noteLost = true;
+        }
         if (error) throw error;
       }
       done++;
     }
     msg.textContent = "";
-    showMessage("Got it!", `${done === 1 ? "Your video is" : `All ${done} videos are`} in. We'll edit ${done === 1 ? "it" : "them"} and send ${done === 1 ? "it" : "them"} back for your OK.`);
+    if (noteEl && !noteLost) noteEl.value = "";
+    showMessage("Got it!", `${done === 1 ? "Your video is" : `All ${done} videos are`} in. We'll edit ${done === 1 ? "it" : "them"} and send ${done === 1 ? "it" : "them"} to <b>To Review</b>.`
+      + (noteLost ? ` Your note didn't save, so please email it to Tait at <a href="mailto:tait@fullylaunched.com">tait@fullylaunched.com</a>.` : note ? " We read your note." : ""));
   } catch (e) {
-    msg.textContent = `${done ? `${done} uploaded, but the` : "The"} next one didn't upload: ${e.message || e}. Try it again.`;
+    msg.innerHTML = `${done ? `${done} uploaded, but the` : "The"} next one didn't upload. ${notReadyYet(e.message || String(e))}`;
   } finally {
     dumping = false;
     await loadVideos();
@@ -270,6 +377,8 @@ async function runAsOperator(actionKey, videoId, note, extra) {
   if (note) patch.note = note;
   if (actionKey === "submit_footage") Object.assign(patch, footageDates(video));
   if (actionKey === "request_revisions") patch.clientRevisionRounds = (video.clientRevisionRounds || 0) + 1;
+  if (actionKey === "mark_posted") patch.editorBrief = Object.assign({}, video.editorBrief || {}, { postedAt: new Date().toISOString(), postedBy: "operator" },
+    extra && extra.caption ? { postedCaption: extra.caption } : {});
   if (actionKey === "approve_final" && extra) {
     if (extra.caption) patch.caption = extra.caption;
     if (extra.onScreenCaption) patch.onScreenCaption = extra.onScreenCaption;
@@ -289,14 +398,15 @@ function thanksFor(actionKey, video) {
   const posts = video.postDate ? ` It's set to post on <b>${escapeHtml(video.postDate)}</b>.` : "";
   return {
     submit_footage: ["Thanks for submitting your video!",
-      `Our editor has it now. In about <b>7 days</b> you'll get the finished video right here to approve for posting.${posts}`],
+      `Our editor has it now. In about <b>7 days</b> you'll get the finished video in <b>To Review</b> to approve.${posts}`],
     approve_concept: filmedBy(video) === "client" ? ["Approved!",
       `Film it${video.dueToFilm ? ` by <b>${escapeHtml(niceDate(video.dueToFilm))}</b>` : ""}, then upload the clips on this card and tap <b>Video has been filmed</b>.`]
       : ["Approved!", "We'll film it with you, then you'll get the finished video right here to check out and approve before it posts."],
     request_concept_changes: ["Thanks, we've got your changes!",
       "We'll rework this card and send it back to you."],
-    approve_final: ["Approved for posting!", `Nothing else to do.${posts}`],
-    reject: ["Idea deleted", "It's off your To film list. You won't need to film it."],
+    approve_final: ["Approved!", `It's in <b>Ready to Post</b> now, with caption ideas and how to post it.${posts}`],
+    mark_posted: ["Marked posted!", "Nice work. It shows as posted on your Content Calendar."],
+    reject: ["Idea deleted", "It's off your To Film list. You won't need to film it."],
     request_revisions: ["Got it — changes are on the way.",
       "We'll make those changes and send the video back here for you to approve. You can still watch it any time from its card (<b>Watch the video</b>)."],
   }[actionKey];
@@ -319,7 +429,10 @@ async function doAction(actionKey, videoId, btnEl, note, extra) {
   const r = await (IS_OPERATOR ? runAsOperator : runVideoAction)(actionKey, videoId, note, extra);
   if (r.error) {
     closeVideoModal();
-    showMessage("That didn't save", escapeHtml(r.error));
+    // Before migration 047 the database doesn't know "mark posted" yet.
+    showMessage("That didn't save", actionKey === "mark_posted" && /Unknown action/i.test(r.error)
+      ? "Marking a video posted isn't switched on yet. Tell us you posted it and we'll mark it for you."
+      : escapeHtml(r.error));
     if (btnEl) { btnEl.disabled = false; btnEl.textContent = a.label; }
     return;
   }
@@ -348,7 +461,7 @@ function clientStage(video, fb) {
     case "filmed": return fb === "us" ? "Filmed: editing next" : "Ready for you to film";
     case "ready_to_edit": case "with_editor": case "in_review": return "Being edited";
     case "client_review": return "Finished: ready for your approval";
-    case "ready_to_post": return "Approved: ready to post";
+    case "ready_to_post": return "Approved: ready for you to post";
     case "posted": return "Posted";
     default: return STATUS_LABEL[video.status] || video.status;
   }
@@ -376,24 +489,29 @@ function clientCardBody(video) {
   const final = video.status === "client_review";
   const raw = rawFootageLink(video, DRIVE_FOLDERS);
   const clips = CLIPS[video.id] || [];
+  const kind = cardKind(video), eventDate = (video.editorBrief || {}).eventDate || video.dueToFilm;
   return `
     ${cardFacts(video, fb)}
-    ${clientFilmsIt && video.dueToFilm ? `<div class="meta" style="margin-bottom:6px">Film by <b>${escapeHtml(niceDate(video.dueToFilm))}</b></div>` : ""}
+    ${isRandomVideo(video) ? noteHtml(video) : ""}
+    ${clientFilmsIt && video.dueToFilm && kind !== "event" ? `<div class="meta" style="margin-bottom:6px">Film by <b>${escapeHtml(niceDate(video.dueToFilm))}</b></div>` : ""}
     ${weFilmIt && video.dueToFilm ? `<div class="meta" style="margin-bottom:6px">We film this with you by <b>${escapeHtml(niceDate(video.dueToFilm))}</b></div>` : ""}
     ${/* Tait, 2026-12-11: how to film it, the question, the hooks, the outline, then the script (only if needed). */""}
+    ${clientFilmsIt && kind === "event" && eventDate ? `<div class="film-when">Film it on <b>${escapeHtml(niceDate(eventDate))}</b>, when it happens.</div>` : ""}
     ${clientFilmsIt ? fieldRow("How to film it", video.filmingDirection) : ""}
+    ${clientFilmsIt ? shotListHtml(video, kind) : ""}
+    ${clientFilmsIt && kind === "broll" ? fieldRow("Words on screen", video.onScreenCaption) : ""}
     ${weFilmIt ? fieldRow("How we'll make it", video.filmingDirection) : ""}
     ${isIdea ? fieldRow(`${/\n/.test((video.cameraQuestions || "").trim()) ? "Questions" : "Question"} to ${clientFilmsIt ? "answer" : "ask"} on camera`, video.cameraQuestions) : ""}
     ${isIdea ? hookPicker(video) : ""}
     ${isIdea ? exampleBlock(video) : ""}
     ${isIdea ? fieldRow("Outline", video.outline) : ""}
     ${isIdea ? fieldRow(`Script <span class="script-note" style="text-transform:none;font-weight:400">(only if needed: just talking naturally will look a lot better)</span>`, video.body) : ""}
-    ${isIdea ? `<div class="clip-list" style="margin-top:10px">${clips.length ? `<div class="meta"><b>Footage on this card (${clips.length})</b></div>${clips.map(c => `<div class="meta">✓ ${escapeHtml(c.name)}</div>`).join("")}` : `<div class="meta">${weFilmIt ? "The videographer uploads the clips here." : "When it's filmed, upload the clips here."}</div>`}<div class="meta upload-msg"></div></div>` : ""}
+    ${isIdea ? `<div class="clip-list" style="margin-top:10px">${clips.length ? `<div class="meta"><b>Footage on this card (${clips.length})</b></div>${clips.map(c => `<div class="meta">✓ ${escapeHtml(c.name)}</div>`).join("")}` : `<div class="meta">${weFilmIt ? "The videographer uploads the clips here." : kind === "photos" ? "When you've taken them, upload the photos here." : "When it's filmed, upload the clips here."}</div>`}<div class="meta upload-msg"></div></div>` : ""}
     ${final ? fieldRow("On-screen caption", video.onScreenCaption) + fieldRow("Caption", video.caption) : ""}
     <div class="actions" style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
       ${final ? `<button class="primary" data-review>Review the video</button>` : ""}
       ${canWatch(video) ? `<button data-watch>Watch the video</button>` : ""}
-      ${isIdea && video.status !== "concept_pending" || isIdea && clientFilmsIt ? `<label class="btn">Upload footage<input type="file" data-upload accept="video/*,audio/*,image/*" multiple hidden></label>` : ""}
+      ${isIdea && video.status !== "concept_pending" || isIdea && clientFilmsIt ? `<label class="btn">${kind === "photos" ? "Upload photos" : "Upload footage"}<input type="file" data-upload accept="video/*,audio/*,image/*" multiple hidden></label>` : ""}
     </div>
     <div class="note-box" style="display:none;margin-top:12px">
       ${lbl("")}<textarea rows="3" style="font:inherit;font-size:0.92rem"></textarea>
@@ -408,6 +526,17 @@ function hookPicker(video) {
   if (hooks.length < 2) return fieldRow("Hook", video.hook);
   return `<div style="margin:10px 0 4px"><b style="display:block;font-size:0.72rem;text-transform:uppercase;color:var(--sub);margin-bottom:3px">${hooks.length} hooks, best first: pick the one you like</b>
     <ol class="hook-list" style="margin:0;padding-left:20px;font-size:0.92rem;line-height:1.5">${hooks.map(h => `<li style="margin-bottom:4px">${escapeHtml(h)}</li>`).join("")}</ol></div>`;
+}
+// B-roll and photo cards (Tait, 2026-12-17): a numbered list of 5 to 7
+// clips (or photos), simple enough for someone else to film them doing it.
+// editor_brief.brollShots, written by the AI team.
+function shotListHtml(video, kind) {
+  const shots = brollShots(video);
+  if (!shots.length || !["broll", "photos", "event"].includes(kind)) return "";
+  const photos = kind === "photos";
+  return `<div class="shot-list-box" style="margin:10px 0 4px"><b style="display:block;font-size:0.72rem;text-transform:uppercase;color:var(--sub);margin-bottom:3px">${photos ? "Photos to take" : "Clips to film"} (${shots.length})</b>
+    <ol class="shot-list">${shots.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ol>
+    <div class="meta">${photos ? "Take each one on your phone, upright, in good light." : "Have someone film you doing each one, about 5 seconds each, phone upright. We add the words on screen."}</div></div>`;
 }
 // The client's buttons for a video, wired into a rendered card or popup.
 // Actions that need a note open a small section right in the card instead
@@ -424,14 +553,15 @@ function wireActions(root, video) {
     const a = VIDEO_ACTIONS[key];
     // Changes are notes on the video itself (Review the video), not one
     // text box.
-    if (key === "request_revisions") return;
+    // Mark posted lives on Ready to Post, with the caption they pick.
+    if (key === "request_revisions" || key === "mark_posted") return;
     const b = document.createElement("button");
-    b.textContent = a.label;
+    b.textContent = key === "submit_footage" && cardKind(video) === "photos" ? "Photos are uploaded" : a.label;
     b.className = key === "reject" ? "reject danger" : a.destructive ? "reject" : a.needsNote ? "" : "primary";
     b.onclick = () => {
       if (a.needsNote) return openNoteBox(root, noteBox, video, key);
       if (key === "reject") return confirmStep("Delete this idea?",
-        `<b>${escapeHtml(video.title || "This idea")}</b> comes off your To film list and you won't need to film it.`,
+        `<b>${escapeHtml(video.title || "This idea")}</b> comes off your To Film list and you won't need to film it.`,
         "Yes, delete it", () => doAction(key, video.id, b, "Deleted by the client: they won't film this idea."));
       if (key === "submit_footage") return confirmStep("Is your footage uploaded?",
         `Make sure every clip for <b>${escapeHtml(video.title || "this video")}</b> is uploaded on this card (${(CLIPS[video.id] || []).length} so far) before you send it to our editor.`,
@@ -480,20 +610,20 @@ function openClientReview(video) {
   const by = IS_OPERATOR ? "Fully Launched (for " + CLIENT.name + ")" : (CLIENT.contact_name || CLIENT.name);
   const used = video.clientRevisionRounds || 0, left = REVISION_ROUNDS - used;
   const changes = n => n.length ? `Send ${n.length} change${n.length === 1 ? "" : "s"} to the editor` : "Send changes to the editor";
-  const approve = { label: "Approve for posting", cls: "primary", onClick: (notes, b) => notes.length
-      ? confirmStep("Approve it with comments left?", `You've left ${notes.length} comment${notes.length === 1 ? "" : "s"}. Approving posts the video as it is, and the comments aren't sent.`,
-          "Approve for posting", () => doAction("approve_final", video.id, null))
+  const approve = { label: "Approve video", cls: "primary", onClick: (notes, b) => notes.length
+      ? confirmStep("Approve it with comments left?", `You've left ${notes.length} comment${notes.length === 1 ? "" : "s"}. Approving keeps the video as it is, and the comments aren't sent.`,
+          "Approve video", () => doAction("approve_final", video.id, null))
       : doAction("approve_final", video.id, b) };
   // Both rounds used: watch it and approve it; anything else goes to Tait.
   if (left <= 0) return openReviewPlayer(video, {
     folders: DRIVE_FOLDERS,
-    intro: `You've used both rounds of changes on this video. Watch it and approve it for posting. If something still needs fixing, email Tait at <a href="mailto:tait@fullylaunched.com">tait@fullylaunched.com</a>.`,
+    intro: `You've used both rounds of changes on this video. Watch it and approve it. If something still needs fixing, email Tait at <a href="mailto:tait@fullylaunched.com">tait@fullylaunched.com</a>.`,
     notesBy: ["client"], canReply: true, authorRole: "client", authorName: by,
     buttons: [Object.assign({}, approve, { onClick: (notes, b) => doAction("approve_final", video.id, b) })],
   });
   openReviewPlayer(video, {
     folders: DRIVE_FOLDERS,
-    intro: `Play the video. Wherever something should change, pause and leave a comment: it's pinned to that exact moment. Or leave one about the whole video. Then send your changes, or approve it for posting. <b>Round ${used + 1} of ${REVISION_ROUNDS}</b> of changes.`,
+    intro: `Press play. Wherever something should change, pause, type it in the box on the right and click <b>Add comment</b>. Add as many as you like, then click <b>Send changes to the editor</b>. No changes? Click <b>Approve video</b>. <b>Round ${used + 1} of ${REVISION_ROUNDS}</b> of changes.`,
     notesBy: ["client"], canNote: true, canReply: true, authorRole: "client", authorName: by,
     buttons: [
       approve,
@@ -560,7 +690,7 @@ async function loadClientCarousels() {
   CAROUSELS = (error ? [] : data || []).map(c => ({ isCarousel: true, id: c.id, title: c.title, status: c.status, postDate: c.post_date, caption: c.caption, row: c }));
   CAR_SLIDES = await loadCarouselUploads(CAROUSELS.map(c => c.id));
 }
-const carouselStage = c => ({ client_review: "Finished: ready for your approval", approved: "Approved: ready to post", posted: "Posted" }[c.status] || "");
+const carouselStage = c => ({ client_review: "Finished: ready for your approval", approved: "Approved: ready for you to post", posted: "Posted" }[c.status] || "");
 function carouselCard(c) {
   const card = document.createElement("div");
   card.className = "card";
@@ -720,13 +850,13 @@ function wireLinkedIn(root, video) {
   const approve = root.querySelector("[data-approve-post]");
   if (approve) approve.onclick = () => {
     if (copyEl && !copyEl.value.trim()) return fail("The post is empty. Write something (or reject the idea) first.");
-    confirmStep("Approve this post?", `<b>${escapeHtml(video.title || "This post")}</b> goes to Ready to post exactly as it is now${video.photoPath ? ", with your photo" : ""}.${video.postDate ? ` It posts on <b>${escapeHtml(niceDate(video.postDate))}</b>.` : ""}`,
+    confirmStep("Approve this post?", `<b>${escapeHtml(video.title || "This post")}</b> goes to Ready to Post exactly as it is now${video.photoPath ? ", with your photo" : ""}.${video.postDate ? ` It posts on <b>${escapeHtml(niceDate(video.postDate))}</b>.` : ""}`,
       "Yes, approve it", async () => {
         const r = await linkedInAction("approve", video, { copy: copy() });
         closeVideoModal();
         if (r.error) return fail(r.error);
         await loadVideos();
-        showMessage("Approved!", `Nothing else to do. It's ready to post${r.video.postDate ? ` on <b>${escapeHtml(niceDate(r.video.postDate))}</b>` : ""}.`);
+        showMessage("Approved!", `It's in Ready to Post, ready for you to post${r.video.postDate ? ` on <b>${escapeHtml(niceDate(r.video.postDate))}</b>` : ""}.`);
       });
   };
   const reject = root.querySelector("[data-reject-post]"), noteBox = root.querySelector(".note-box");
@@ -825,21 +955,23 @@ function renderOperatorBanner() {
       ${BANKED_IDEAS ? `<br>${BANKED_IDEAS} idea(s) are in your Content Ideas and not sent yet.` : ""}</div></div>` : "";
 }
 
+const byPostDate = (a, b) => (a.postDate || "9999").localeCompare(b.postDate || "9999")
+  || (a.title || "").localeCompare(b.title || "", undefined, { numeric: true });
 function renderVideos() {
-  const byPostDate = (a, b) => (a.postDate || "9999").localeCompare(b.postDate || "9999")
-    || (a.title || "").localeCompare(b.title || "", undefined, { numeric: true });
-  const byFilmDate = (a, b) => (a.dueToFilm || "9999").localeCompare(b.dueToFilm || "9999");
   const fill = (elId, vids) => {
     const el = document.getElementById(elId);
     el.innerHTML = "";
     vids.forEach(v => el.appendChild(v.isCarousel ? carouselCard(v) : videoCard(v)));
   };
-  renderToFilm(byFilmDate, byPostDate, fill);
+  renderToFilm();
   // Finished videos first (closest to posting), then ideas.
-  fill("listReview", videosInTab("review").sort((a, b) => (b.status === "client_review") - (a.status === "client_review") || byPostDate(a, b)));
+  const review = videosInTab("review").sort((a, b) => (b.status === "client_review") - (a.status === "client_review") || byPostDate(a, b));
+  fill("listReview", review);
+  if (!review.length) document.getElementById("listReview").innerHTML = emptyHtml("Nothing to review right now. When a video is finished, it shows up here.");
+  document.querySelector('[data-panel="review"] .panel-help').style.display = review.length ? "" : "none";
   renderReviewOptOut();
-  renderVideoTabs();
 }
+const emptyHtml = text => `<div class="card empty-tab"><p class="meta" style="margin:0">${escapeHtml(text)}</p></div>`;
 
 // Opting out of reviewing (Tait, 2026-10-26: "they can click 'Opt out of the
 // reviewing process,' and that means they trust us completely, so they don't
@@ -851,13 +983,13 @@ function renderReviewOptOut() {
   const waiting = VIDEOS.filter(v => v.status === "client_review").length + CAROUSELS.filter(c => c.status === "client_review").length;
   el.innerHTML = `<div class="card opt-out-box"><div class="row" style="border:0;padding:0">
     <div class="left">${out
-      ? `<b>You've opted out of reviewing</b><div class="meta">You trust us with every video. We still check each one before it posts, then post it on its date. You can watch them any time on the Content Calendar.</div>`
-      : `<b>Don't want to review every video?</b><div class="meta">If you trust us completely, opt out. We still check every video ourselves and post it on its date, with nothing for you to approve.</div>`}</div>
+      ? `<b>You've opted out of reviewing</b><div class="meta">You trust us with every video. We still check each one, then it goes straight to Ready to Post for you to post. You can watch them any time on the Content Calendar.</div>`
+      : `<b>Don't want to review every video?</b><div class="meta">If you trust us completely, opt out. We still check every video ourselves and send it straight to Ready to Post, with nothing for you to approve.</div>`}</div>
     <button class="${out ? "" : "primary"}" data-opt-out>${out ? "Opt back in" : "Opt out of the reviewing process"}</button></div></div>`;
   el.querySelector("[data-opt-out]").onclick = () => {
     if (out) return setReviewOptOut(false);
     openModal(`<h2>Opt out of reviewing?</h2>
-      <p>You're telling us you trust us completely. Finished videos won't wait for your approval: we check each one ourselves and post it on its date.</p>
+      <p>You're telling us you trust us completely. Finished videos won't wait for your approval: we check each one ourselves and send it straight to Ready to Post.</p>
       ${waiting ? `<p><b>The ${waiting === 1 ? "video" : waiting + " videos"} waiting for you now will be approved too.</b></p>` : ""}
       <p class="meta">You can still watch every video on the Content Calendar, and opt back in any time.</p>
       <div class="modal-actions"><button onclick="closeVideoModal()">Cancel</button><button class="primary" id="optOutYes">Yes, opt me out</button></div>`);
@@ -873,58 +1005,185 @@ async function setReviewOptOut(optOut) {
   }
   CLIENT.skip_client_review = optOut;
   closeVideoModal();
-  if (optOut) openModal(`<h2>You're opted out</h2><p>Thank you for trusting us. We'll take it from here: every video is checked by us and posted on its date.</p>
+  if (optOut) openModal(`<h2>You're opted out</h2><p>Thank you for trusting us. We'll take it from here: every video is checked by us and goes straight to Ready to Post.</p>
     <div class="modal-actions"><button class="primary" onclick="closeVideoModal()">Done</button></div>`);
   await loadVideos();
 }
 
-// To film, grouped by category so a whole category can be filmed in one
-// sitting (Tait, 2026-10-02: "tomorrow I want to film all of the AI
-// systems videos"). With categories, a filter row picks one; "All" shows
-// each under its own heading. Clients without categories see the plain list.
-function renderToFilm(byFilmDate, byPostDate, fill) {
-  const vids = videosInTab("film").sort((a, b) => byFilmDate(a, b) || byPostDate(a, b));
-  const cats = [...new Set(vids.map(videoCategory))].sort((a, b) => categoryRank(a).localeCompare(categoryRank(b)));
-  const row = document.getElementById("filmCats");
-  if (!cats.some(Boolean)) {
-    row.style.display = "none";
-    fill("listToFilm", vids);
-    return;
-  }
-  if (filmCategory && !cats.includes(filmCategory)) filmCategory = "";
-  const label = c => c || "No category";
-  row.style.display = "";
-  row.innerHTML = [`<div class="chip ${filmCategory ? "" : "active"}" data-cat="">${chipLabel("All categories", vids.length)}</div>`]
-    .concat(cats.map(c => `<div class="chip ${filmCategory === c && c ? "active" : ""}" data-cat="${escapeHtml(c)}" ${c ? "" : 'data-none="1"'}>${chipLabel(label(c), vids.filter(v => videoCategory(v) === c).length)}</div>`)).join("");
-  row.querySelectorAll(".chip").forEach(ch => ch.onclick = () => {
-    filmCategory = ch.dataset.none ? "" : ch.dataset.cat;
-    try { localStorage.setItem("fs-film-category", filmCategory); } catch (e) {}
-    renderVideos();
-  });
+// To Film (Tait, 2026-12-17: "film the whole month in about 2 hours"):
+// every card they film, all at once, grouped by where they'll be, so each
+// group is one sitting. The kind is editor_brief.kind (cardKind in
+// shell.js); older cards without one are talking heads. Progress at the
+// top: this month's cards filmed so far.
+const FILM_GROUPS = [
+  { kind: "talking_head", title: "Talking heads", where: "At your desk", help: "You, talking to the camera. Set up once and film these back to back." },
+  { kind: "broll", title: "B-roll", where: "At work", help: "Short clips of you at work. Have someone film you doing each one. We add the words on screen." },
+  { kind: "photos", title: "Photos for carousels", where: "Anywhere", help: "Photos for your carousel slides. Take them on your phone." },
+  { kind: "event", title: "Film when it happens", where: "On the day", help: "Things happening soon. Film these on the day." },
+];
+const FILMING_STATUSES = ["concept_pending", "to_film", "filmed"];
+function filmProgress() {
+  const monthStart = todayISO().slice(0, 8) + "01";
+  const left = videosInTab("film").length;
+  // Photo cards have a film-by date but no post date.
+  const filmed = VIDEOS.filter(v => !isLinkedInPost(v) && !isRandomVideo(v) && filmedBy(v) === "client" && (v.postDate || v.dueToFilm || "") >= monthStart
+    && !FILMING_STATUSES.includes(v.status) && v.status !== "rejected").length;
+  return { filmed, total: filmed + left };
+}
+function renderToFilm() {
+  const vids = videosInTab("film");
+  const when = v => cardKind(v) === "event" ? (v.editorBrief || {}).eventDate || v.dueToFilm || "9999" : v.dueToFilm || "9999";
+  vids.sort((a, b) => when(a).localeCompare(when(b)) || byPostDate(a, b));
+  const { filmed, total } = filmProgress();
+  document.getElementById("filmProgress").innerHTML = total ? `<div class="film-progress card" role="group" aria-label="Filming progress">
+      <div class="film-progress-top"><b>${filmed} of ${total} filmed</b><span class="meta">${vids.length ? `${vids.length} to go` : "All filmed. Nice work!"}</span></div>
+      <div class="film-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${filmed}"><i style="width:${Math.round(filmed / total * 100)}%"></i></div></div>` : "";
   const el = document.getElementById("listToFilm");
   el.innerHTML = "";
-  (filmCategory ? [filmCategory] : cats).forEach(c => {
-    const group = vids.filter(v => videoCategory(v) === c);
-    if (!group.length) return;
-    el.insertAdjacentHTML("beforeend", `<h3 class="film-cat-head" style="margin:22px 0 10px;font-size:1.05rem">${escapeHtml(label(c))} <span class="meta" style="font-weight:400">· ${group.length} to film</span></h3>`);
-    group.forEach(v => el.appendChild(videoCard(v)));
+  document.querySelector('[data-panel="film"] .panel-help').style.display = vids.length ? "" : "none";
+  if (!vids.length) { el.innerHTML = emptyHtml("Nothing to film right now. When your next videos are ready to film, they show up here."); return; }
+  // Within each kind, one group per filming place: editor_brief.filmGroup
+  // (free text from the AI team, e.g. "At the kitchen table"), else the
+  // kind's usual place.
+  const placeOf = (v, g) => String((v.editorBrief || {}).filmGroup || "").trim() || g.where;
+  FILM_GROUPS.forEach(g => {
+    const ofKind = vids.filter(v => cardKind(v) === g.kind);
+    const places = [...new Set(ofKind.map(v => placeOf(v, g)))].sort((a, b) => (a === g.where) - (b === g.where) || a.localeCompare(b));
+    places.forEach(place => {
+      const group = ofKind.filter(v => placeOf(v, g) === place);
+      const box = document.createElement("div");
+      box.className = "film-group"; box.dataset.kind = g.kind; box.dataset.place = place;
+      box.innerHTML = `<div class="film-group-head"><h3>${escapeHtml(g.title)} <span class="film-where">${escapeHtml(place)}</span> <span class="meta" style="font-weight:400">· ${group.length} to ${g.kind === "photos" ? "take" : "film"}</span></h3>
+        <p class="meta">${escapeHtml(g.help)}</p></div>`;
+      group.forEach(v => box.appendChild(videoCard(v)));
+      el.appendChild(box);
+    });
   });
 }
 
-function renderVideoTabs() {
-  if (!TABS.some(t => t.key === activeTab)) activeTab = (TABS.find(t => videosInTab(t.key).length) || TABS[0]).key;
-  document.getElementById("videoTabs").innerHTML = TABS.map(t =>
-    `<div class="chip ${t.key === activeTab ? "active" : ""}${videosInTab(t.key).length ? "" : " zero"}" data-tab="${t.key}">${chipLabel(t.label, videosInTab(t.key).length)}</div>`).join("");
-  document.querySelectorAll("#videoTabs .chip").forEach(c => c.onclick = () => { activeTab = c.dataset.tab; renderVideoTabs(); });
-  // Nothing to film or review: the logo, instead of an empty page.
-  const clear = TABS.every(t => !videosInTab(t.key).length), ac = document.getElementById("allClear");
-  if (clear && !ac.firstChild) ac.innerHTML = logoMotionHtml("fl-motion-clear", "You're all caught up. We'll let you know when there's something new.");
-  if (!clear) ac.innerHTML = "";
-  // The tab's short how-to only when there's something in it.
-  document.querySelectorAll("[data-panel]").forEach(p => {
-    p.style.display = p.dataset.panel === activeTab ? "" : "none";
-    p.querySelector(".panel-help").style.display = videosInTab(p.dataset.panel).length ? "" : "none";
+// ---------- Ready to Post (Tait, 2026-12-17) ----------
+// The client posts their own videos. Each approved video, in post-date
+// order: watch it, Download it, pick a caption (the operator's caption plus
+// the AI's ideas in editor_brief.captionDraft.captions), how to post, and
+// Mark posted (mark_posted, 047; the picked caption is kept in
+// editor_brief.postedCaption).
+const CHOSEN_CAPTION = {};   // video id -> the caption they picked
+function captionIdeas(v) {
+  const d = (v.editorBrief || {}).captionDraft || {};
+  const all = [v.caption].concat(Array.isArray(d.captions) ? d.captions : [], d.caption || []);
+  return all.map(c => String(c || "").trim()).filter((c, i, arr) => c && arr.indexOf(c) === i);
+}
+function renderPost() {
+  const list = document.getElementById("listPost"), how = document.getElementById("howToPost");
+  const items = videosInTab("post").sort(byPostDate);
+  how.innerHTML = howToPostHtml(items.length > 0);
+  list.innerHTML = "";
+  if (!items.length) { list.innerHTML = emptyHtml("Nothing to post right now. When you approve a video, it shows up here, ready to post."); return; }
+  items.forEach(v => list.appendChild(v.isCarousel ? postCarouselCard(v) : postCard(v)));
+}
+function howToPostHtml(open) {
+  return `<details class="card how-to-post"${open ? " open" : ""}><summary><b>How to post a video on Instagram</b></summary>
+    <ol class="how-steps">
+      <li>Tap <b>Download</b> on the video below. On a computer, send it to your phone (AirDrop or email).</li>
+      <li>Open Instagram and tap <b>+</b> at the bottom.</li>
+      <li>Tap <b>Reel</b>, then pick the video.</li>
+      <li>Tap <b>Next</b>. Pick a caption below, tap <b>Copy</b>, and paste it in.</li>
+      <li>Tap <b>Share</b>. To post on Facebook too, turn on <b>Share to Facebook</b> first.</li>
+      <li>Come back here and tap <b>Mark posted</b>.</li>
+    </ol>
+    <details class="how-schedule"><summary>How to schedule a post for later</summary>
+      <ol class="how-steps">
+        <li><b>On your phone:</b> on the last screen in Instagram, tap <b>More options</b> (on some phones, <b>Advanced settings</b>), turn on <b>Schedule</b>, and pick the day and time.</li>
+        <li><b>On a computer:</b> open <b>Meta Business Suite</b>, go to <b>Planner</b>, click <b>Create reel</b>, add the video and caption, and pick the day and time. It can post to Facebook at the same time.</li>
+        <li>Once it's scheduled, tap <b>Mark posted</b> here.</li>
+      </ol>
+    </details>
+  </details>`;
+}
+function postCard(v) {
+  const card = document.createElement("div");
+  card.className = "card post-card";
+  const li = isLinkedInPost(v), caps = li ? [] : captionIdeas(v);
+  if (!li && caps.length && !CHOSEN_CAPTION[v.id]) CHOSEN_CAPTION[v.id] = caps[0];
+  card.innerHTML = `${li ? `<div class="meta" style="margin-bottom:2px">LinkedIn post</div>` : ""}<b class="video-card" style="display:inline-block;margin-bottom:8px;font-family:var(--font-serif);font-weight:400;font-size:1.05rem" data-open>${escapeHtml(v.title || "(untitled)")}</b>
+    ${cardFacts(v, filmedBy(v))}
+    <div class="actions" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px">
+      ${li ? `<button data-copy-post>Copy the post</button>${v.photoPath ? `<button data-photo-dl>Download photo</button>` : ""}`
+        : `<button data-watch>Watch the video</button><button data-download>Download</button>`}
+    </div>
+    ${li ? fieldRow("Your post", v.caption) : caps.length ? `<div class="cap-ideas"><b class="cap-head">Pick a caption</b>${caps.map((c, i) => `
+      <div class="cap-idea${CHOSEN_CAPTION[v.id] === c ? " chosen" : ""}" data-cap="${i}">
+        <div class="cap-text">${escapeHtml(c)}</div>
+        <div class="cap-btns"><button data-use-cap="${i}" class="${CHOSEN_CAPTION[v.id] === c ? "primary" : ""}">${CHOSEN_CAPTION[v.id] === c ? "✓ Using this caption" : "Use this caption"}</button><button data-copy-cap="${i}">Copy</button></div>
+      </div>`).join("")}</div>` : `<p class="meta">Your caption is on its way.</p>`}
+    <div class="post-done"><button class="primary" data-mark-posted>Mark posted</button><span class="meta post-msg"></span></div>`;
+  card.querySelector("[data-open]").onclick = () => openCalendarVideo(v.id);
+  const msg = card.querySelector(".post-msg");
+  const copy = async (text, btn) => {
+    try { await navigator.clipboard.writeText(text); btn.textContent = "Copied ✓"; setTimeout(() => { btn.textContent = btn.dataset.copyPost != null ? "Copy the post" : "Copy"; }, 2500); }
+    catch (e) { showMessage("Copy this", `<textarea rows="8" style="width:100%">${escapeHtml(text)}</textarea>`); }
+  };
+  card.querySelectorAll("[data-copy-cap]").forEach(b => b.onclick = () => copy(caps[+b.dataset.copyCap], b));
+  card.querySelectorAll("[data-use-cap]").forEach(b => b.onclick = () => {
+    CHOSEN_CAPTION[v.id] = caps[+b.dataset.useCap];
+    const fresh = postCard(v); card.replaceWith(fresh);
+    const again = fresh.querySelector(`[data-copy-cap="${b.dataset.useCap}"]`); if (again) copy(caps[+b.dataset.useCap], again);
   });
+  const cp = card.querySelector("[data-copy-post]"); if (cp) cp.onclick = () => copy(v.caption || "", cp);
+  const pd = card.querySelector("[data-photo-dl]"); if (pd) pd.onclick = () => downloadPhoto(v, pd);
+  const w = card.querySelector("[data-watch]"); if (w) w.onclick = () => openClientWatch(v);
+  const dl = card.querySelector("[data-download]"); if (dl) dl.onclick = () => downloadVideo(v, dl, msg);
+  card.querySelector("[data-mark-posted]").onclick = e => confirmStep("Did you post it?",
+    `Mark <b>${escapeHtml(v.title || "this video")}</b> as posted. It moves to Posted on your Content Calendar.`,
+    "Yes, it's posted", () => doAction("mark_posted", v.id, e.target, null, { caption: li ? null : CHOSEN_CAPTION[v.id] || null }));
+  return card;
+}
+// The finished file: its latest review copy (the 'review' bucket; clients
+// read their own), saved as "<title>.mp4".
+async function downloadVideo(v, btn, msg) {
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = "Getting it…";
+  try {
+    const versions = await loadVersions(v), latest = versions[versions.length - 1];
+    if (!latest || !latest.storage_path) throw new Error("no file");
+    const ext = (latest.storage_path.match(/\.\w+$/) || [".mp4"])[0];
+    const name = (v.title || "video").replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 80) + ext;
+    const { data, error } = await sbClient.storage.from("review").createSignedUrl(latest.storage_path, 600, { download: name });
+    if (error || !data) throw new Error("no link");
+    const a = document.createElement("a");
+    a.href = data.signedUrl; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    btn.textContent = "Downloading ✓";
+    setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 3000);
+  } catch (e) {
+    btn.textContent = label; btn.disabled = false;
+    if (msg) msg.innerHTML = `We couldn't get the file here. Email Tait at <a href="mailto:tait@fullylaunched.com">tait@fullylaunched.com</a> and we'll send it to you.`;
+  }
+}
+async function downloadPhoto(v, btn) {
+  btn.disabled = true;
+  const { data, error } = await sbClient.storage.from("post-photos").download(v.photoPath);
+  btn.disabled = false;
+  if (error) return showMessage("That didn't download", escapeHtml(error.message));
+  const a = document.createElement("a"), ext = (v.photoPath.match(/\.\w+$/) || [".jpg"])[0];
+  a.href = URL.createObjectURL(data); a.download = (v.title || "photo").replace(/[\\/:*?"<>|]+/g, "") + ext;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+// An approved carousel: its slides to save (tap and hold on a phone) and
+// its caption to copy. We mark carousels posted for now.
+function postCarouselCard(c) {
+  const card = document.createElement("div");
+  card.className = "card post-card";
+  const slides = CAR_SLIDES[c.id] || [];
+  card.innerHTML = `<b class="video-card" style="display:inline-block;margin-bottom:8px;font-family:var(--font-serif);font-weight:400;font-size:1.05rem">${escapeHtml(c.title)}</b>
+    <div class="card-facts"><span class="meta">Carousel · ${slides.length} slide${slides.length === 1 ? "" : "s"}</span><span class="meta">·</span><span class="meta">${c.postDate ? "Posts <b>" + escapeHtml(niceDate(c.postDate)) + "</b>" : "Post date to be set"}</span></div>
+    ${slides.length ? `<div class="car-strip">${slides.map((u, i) => `<a href="${escapeHtml(u.url)}" download target="_blank" rel="noopener"><img src="${escapeHtml(u.url)}" alt="Slide ${i + 1}" loading="lazy"></a>`).join("")}</div>
+      <p class="meta">Tap a slide to open it and save it. In Instagram, tap <b>+</b>, then <b>Post</b>, and pick the slides in order.</p>` : ""}
+    ${c.caption ? `<div class="cap-ideas"><div class="cap-idea chosen"><div class="cap-text">${escapeHtml(c.caption)}</div><div class="cap-btns"><button data-copy-cap>Copy</button></div></div></div>` : ""}
+    <p class="meta">Posted it? Let us know and we'll mark it posted.</p>`;
+  const b = card.querySelector("[data-copy-cap]");
+  if (b) b.onclick = async () => { try { await navigator.clipboard.writeText(c.caption); b.textContent = "Copied ✓"; } catch (e) { showMessage("Copy this", `<textarea rows="8" style="width:100%">${escapeHtml(c.caption)}</textarea>`); } };
+  return card;
 }
 
 // Tait, 2026-10-22: "i want the calendar to be a simple view of all the
@@ -935,12 +1194,14 @@ function renderVideoTabs() {
 const URGENT_DAYS = 7;
 const daysUntil = iso => Math.round((new Date(iso + "T00:00:00") - new Date(todayISO() + "T00:00:00")) / 86400000);
 const inDays = n => n < 0 ? `${-n} day${n === -1 ? "" : "s"} late` : n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
-// What the client has to do on a video, if anything, and where it is on To Do.
+// What the client has to do on a video, if anything, and which tab it's on.
 function clientAction(v) {
   if (needsFilming(v)) return { text: v.dueToFilm ? `Film it by ${niceDate(v.dueToFilm)}` : "Film it", short: "Film it", tab: "film", by: v.dueToFilm || v.postDate };
   if (ideaToApprove(v)) return { text: "Give the idea your OK", short: "OK the idea", tab: "review", by: v.postDate };
   if (postToApprove(v)) return { text: "Check your LinkedIn post and approve it", short: "OK the post", tab: "review", by: v.postDate };
   if (v.status === "client_review") return { text: "Watch the finished video and approve it", short: "Review it", tab: "review", by: v.postDate };
+  // The client posts their own videos (Tait, 2026-12-17).
+  if (v.status === "ready_to_post") return { text: "Post it, then tap Mark posted", short: "Post it", tab: "post", by: v.postDate };
   return null;
 }
 const isUrgent = v => { const a = clientAction(v); return !!(a && a.by && daysUntil(a.by) <= URGENT_DAYS); };
@@ -974,14 +1235,14 @@ function processHtml(v) {
 }
 // Read only: where it's at, when it posts, the hook, and the video once
 // there's one for them to watch (after Tait approves it, or the cut they
-// sent changes on). Doing anything happens in To Do.
+// sent changes on). Doing anything happens on To Film, To Review or Ready to Post.
 // The popup's "what's next": the client's step (red when it's this week),
 // or what we're doing, so they know where it's at without asking.
 function nextStepHtml(v) {
   const act = clientAction(v), n = act && act.by ? daysUntil(act.by) : null, posts = v.postDate ? daysUntil(v.postDate) : null;
   if (act) return `<div class="next-step ${isUrgent(v) ? "urgent" : ""}"><b>Your next step:</b> ${escapeHtml(act.text)}.${posts !== null ? ` <span class="${isUrgent(v) ? "when" : "meta"}">It posts ${escapeHtml(inDays(posts))}${n !== null && n <= URGENT_DAYS ? ", so this is urgent" : ""}.</span>` : ""}</div>`;
   const ours = { concept_pending: "We're getting it ready.", to_film: "We're filming it.", filmed: "It's filmed; editing is next.", ready_to_edit: "It's being edited.", with_editor: "It's being edited.",
-    in_review: "It's being edited.", ready_to_post: "You approved it. We'll post it on the day.", posted: "It's live." }[v.status] || "";
+    in_review: "It's being edited.", ready_to_post: "It's ready for you to post, on Ready to Post.", posted: "It's live." }[v.status] || "";
   return `<div class="next-step"><b>Nothing needed from you.</b> ${escapeHtml(ours)}</div>`;
 }
 const hasFileToWatch = v => !isLinkedInPost(v) && ["client_review", "ready_to_post", "posted"].includes(v.status) || canWatch(v);
@@ -994,15 +1255,15 @@ function openCalendarVideo(videoId) {
     ${processHtml(video)}
     ${isLinkedInPost(video) ? fieldRow("The idea", video.concept) : fieldRow("Hook", video.hook)}
     ${nextStepHtml(video)}
-    <div class="modal-actions">${act ? `<button class="primary" data-do>${act.tab === "film" ? "Go to To film" : "Go to To review"}</button>` : ""}${hasFileToWatch(video) ? `<button class="${act ? "" : "primary"}" data-watch>Watch the video</button>` : ""}${IS_OPERATOR ? `<button data-op-edit>Edit</button>` : ""}<button data-close>Close</button></div>`);
+    <div class="modal-actions">${act ? `<button class="primary" data-do>${{ film: "Go to To Film", review: "Go to To Review", post: "Go to Ready to Post" }[act.tab]}</button>` : ""}${hasFileToWatch(video) ? `<button class="${act ? "" : "primary"}" data-watch>Watch the video</button>` : ""}${IS_OPERATOR ? `<button data-op-edit>Edit</button>` : ""}<button data-close>Close</button></div>`);
   box.querySelector("[data-close]").onclick = closeVideoModal;
   const go = box.querySelector("[data-do]");
-  if (go) go.onclick = () => { closeVideoModal(); activeTab = act.tab; document.querySelector('.nav-item[data-view="videos"]').click(); renderVideoTabs(); };
+  if (go) go.onclick = () => { closeVideoModal(); goView(act.tab); };
   if (IS_OPERATOR) box.querySelector("[data-op-edit]").onclick = () => openOperatorEdit(videoId);
   const w = box.querySelector("[data-watch]");
   if (w) w.onclick = () => canWatch(video) ? openClientWatch(video) : openReviewPlayer(video, {
     folders: DRIVE_FOLDERS, which: "open", notesBy: ["client"], canNote: false, buttons: [],
-    intro: video.status === "client_review" ? "To approve it or ask for changes, open it from To review on your To Do." : "The finished video.",
+    intro: video.status === "client_review" ? "To approve it or ask for changes, open it from To Review." : "The finished video.",
   });
 }
 
@@ -1101,67 +1362,54 @@ async function startApp(user, access) {
     return;
   }
   renderOnboardBanner();
-  // Hide the Moodboard tab (045; Tait, 2026-12-15, for Evercoat Painting).
-  if (CLIENT.hide_moodboard) document.getElementById("moodNav").remove();
-  else renderMoodBoard(document.getElementById("portalMood"), { clientId: CLIENT.id, clientName: CLIENT.name, role: IS_OPERATOR ? "operator" : "client" });
-
-  // Personal brands (041): the Idea Drop, where they drop a video.
-  if (CLIENT.personal_brand) {
-    document.getElementById("ideasNav").style.display = "";
-    wireDump();
-  }
-  initRouter("videos");
+  // No Moodboard tab for clients any more (Tait, 2026-12-17); the operator
+  // keeps it on the client's page of the operator dashboard.
+  // Ideas, for every client (Tait, 2026-12-17).
+  wireIdeas();
+  wireDump();
   await loadVideos();
+  // Opens on the first of To Film / To Review with something waiting.
+  ROUTE = initRouter(firstView());
   if (new URLSearchParams(location.search).get("tour") === "1") startTour();
 }
 
 // ---------- the walkthrough ----------
 // Straight after onboarding (/clients/<slug>?tour=1). Each step opens the
-// right page (and To Do tab), dims everything else, and rings one thing in
-// gold, with the card beside it and an arrow pointing at it. It walks To Do
-// → Time sensitive → To film → a video card (hook, outline, script) → its
-// Upload footage button → "film it your way" → Finished videos to approve
-// → Review the video → inside the review window (a practice one when
-// nothing is waiting): the player and its comment marks, reading the
-// feedback and replies, a comment at a moment or on the whole video,
-// deleting a comment, Send changes or Approve, and versions when it comes
-// back (Tait, 2026-10-07 and 10-09) → Content Calendar, then "bookmark this
-// page" (Tait, 2026-10-06). No Documents step: clients don't get Drive
-// access (2026-10-15). The footage
-// folder is left out on purpose: each video's clips go in through its own
-// card. Steps that don't apply (nothing to film, nothing to review) are left
-// out.
-const tourGo = view => { const n = document.querySelector(`.nav-item[data-view="${view}"]`); if (n && !n.classList.contains("active")) n.click(); };
-const tourTab = key => { if (activeTab !== key) { activeTab = key; renderVideoTabs(); } };
-// The first To film card the client films themselves (it has an Upload
-// footage button), else the first one. The upload and "film it your way"
-// steps only show on one they film.
-const tourUpload = c => c && [...c.querySelectorAll(".btn")].find(a => a.textContent.trim() === "Upload footage");
-const tourCard = () => { const cards = [...document.querySelectorAll("#listToFilm > .card")]; return cards.find(tourUpload) || cards[0]; };
+// right tab, dims everything else, and rings one thing in gold, with the
+// card beside it and an arrow pointing at it (Tait, 2026-12-17): To Film
+// (Talking heads, B-roll, a card, its Upload footage button) → To Review →
+// reviewing a video, one step each: open it, press play, pause where you
+// want a change, check the playhead dot, type it, Add comment, Whole video,
+// Send changes to the editor, or Approve video; then where replies show
+// (a practice window plays a real sample video when nothing is waiting)
+// → opting out of reviewing → Ready to Post → Ideas → Content Calendar,
+// then "bookmark this page". Steps that don't apply are left out.
+const tourGo = goView;
+// The first To Film card the client films themselves (it has an Upload
+// footage button), else the first one.
+const tourUpload = c => c && [...c.querySelectorAll(".btn")].find(a => /^Upload (footage|photos)$/.test(a.textContent.trim()));
+const tourCard = () => { const cards = [...document.querySelectorAll("#listToFilm .film-group > .card")]; return cards.find(tourUpload) || cards[0]; };
+const tourGroup = kind => document.querySelector(`#listToFilm .film-group[data-kind="${kind}"] .film-group-head`);
 // The review steps open the review window on the first finished video
 // waiting for them (once), and point at its parts. With none waiting (a new
-// client), they open a practice window instead: a pretend video with two
-// sample comments, nothing saved or sent (Tait, 2026-10-09: every client
-// learns to review, read feedback, comment on a moment, change their
-// comments and send revisions).
+// client), they open a practice window instead: a real 12-second sample
+// video (/assets/sample/practice-video.mp4), nothing saved or sent.
 const tourReviewVideo = () => VIDEOS.find(v => v.status === "client_review");
 let tourReviewOpen = null;
+const PRACTICE_VIDEO = "/assets/sample/practice-video.mp4";
 function tourOpenPractice() {
   const me = IS_OPERATOR ? "Fully Launched (for " + CLIENT.name + ")" : (CLIENT.contact_name || CLIENT.name);
-  const ago = h => new Date(Date.now() - h * 3600e3).toISOString();
   const changes = n => n.length ? `Send ${n.length} change${n.length === 1 ? "" : "s"} to the editor` : "Send changes to the editor";
   const practice = b => { b.textContent = "Practice only: nothing was sent"; b.disabled = true; };
   return openReviewPlayer({ id: "practice", title: "Practice video" }, {
     title: "Practice: review a video",
     intro: "This is a practice video, so nothing you do here is saved or sent. Your real finished videos open in this same window.",
     canNote: true, canReply: true, authorRole: "client", authorName: me,
-    demo: { seconds: 45, versions: ["v2 · today", "v1 · last week"], notes: [
-      { id: "practice-1", at_seconds: 6, body: "Can we use the other clip of me here?", author_role: "client", author_name: me, author_id: "demo-me", created_at: ago(26),
-        replies: [{ id: "practice-1r", body: "Yes, I'll swap it in.", author_role: "editor", author_name: "Your editor", created_at: ago(3) }] },
-      { id: "practice-2", at_seconds: null, body: "The music is a little loud.", author_role: "client", author_name: me, author_id: "demo-me", created_at: ago(25) },
+    demo: { seconds: 12, src: PRACTICE_VIDEO, notes: [
+      { id: "practice-1", at_seconds: null, body: "The music is a little loud.", author_role: "client", author_name: me, author_id: "demo-me", created_at: new Date(Date.now() - 600e3).toISOString() },
     ] },
     buttons: [
-      { label: "Approve for posting", cls: "primary", onClick: (n, b) => practice(b) },
+      { label: "Approve video", cls: "primary", onClick: (n, b) => practice(b) },
       { label: changes, cls: "reject", needsNotes: true, onClick: (n, b) => practice(b) },
     ],
   });
@@ -1176,48 +1424,59 @@ const inReview = sel => () => {
   const root = document.getElementById("videoModalRoot"), box = document.getElementById("videoModalBox");
   return root && !root.classList.contains("hidden") && box.classList.contains("modal-wide") ? box.querySelector(sel) : null;
 };
+// A part of the review window, or (while a real video is still loading) the
+// area it will be in.
+const inReviewOr = (sel, fallback) => () => inReview(sel)() || inReview(fallback)();
+const reviewButton = re => () => [...(inReview(".rv-actions")()?.querySelectorAll("button") || [])].find(b => re.test(b.textContent)) || inReview(".rv-actions")();
 const TOUR = [
-  { go: () => tourGo("videos"), el: () => document.querySelector('.nav-item[data-view="videos"]'),
-    title: "To Do", html: () => "Only what you need to do, in two lists: <b>To film</b> and <b>To review</b>. When there's nothing for you, they're empty, and we'll email you when we need you." },
-  { go: () => { tourGo("videos"); tourTab("film"); }, el: () => tourCard() ? document.querySelector('#videoTabs .chip[data-tab="film"]') : null,
-    title: "To film", html: () => "The videos for you to film, grouped by topic. Pick a topic at the top to film a few in one sitting." },
-  { go: () => { tourGo("videos"); tourTab("film"); }, el: () => tourCard(),
-    title: "Each card is one video", html: () => "Click a video's title to open it. Inside you'll find:<ul class=\"tour-list\"><li><b>Hook</b>: the first line, the one that makes people stop scrolling.</li><li><b>Outline</b>: the main points, in order.</li><li><b>Script</b>: the whole thing, word for word.</li></ul>" },
-  { go: () => { tourGo("videos"); tourTab("film"); }, el: () => tourUpload(tourCard()),
-    title: "Upload footage on each card", html: () => "Every video has its own <b>Upload footage</b> button. Put that video's clips there, in its own card, so our editor gets the right clips for the right video. Then tap <b>Video has been filmed</b>." },
-  { go: () => { tourGo("videos"); tourTab("film"); }, el: () => tourUpload(tourCard()) && tourCard(),
-    title: "Film it your way", html: () => "You choose how to capture it. Read the <b>script</b>, talk through the <b>outline</b> in your own words, or just answer the <b>question</b> under How to film it. Whatever works best for you." },
-  { go: () => { tourGo("videos"); tourTab("review"); }, el: () => document.querySelector('#videoTabs .chip[data-tab="review"]'),
-    title: "To review", html: () => "Ideas we'll make for you, waiting for your OK, and finished videos to approve before they post." + (tourReviewVideo() ? "" : " Next, we'll show you how to review a video, on a practice one.") },
-  { go: () => { tourGo("videos"); tourTab("review"); }, el: () => document.querySelector("#listReview > .card [data-review]"),
-    title: "Review the video", html: () => "Click <b>Review the video</b> to watch the finished edit and tell us what you think." },
-  { modal: true, go: tourOpenReview, el: inReview(".rv-stage"),
-    title: "Watch it here", html: () => "Play the video right here. Every comment shows as a dot on the bar under the video, with the initials of who left it. Click a dot to jump to that moment." },
+  { go: () => tourGo("film"), el: () => document.querySelector('.nav-item[data-view="film"]'),
+    title: "To Film", html: () => "Everything to film this month is here, on one page. The number shows how many are left. Most people film the whole month in about 2 hours." },
+  { go: () => tourGo("film"), el: () => tourGroup("talking_head"),
+    title: "Talking heads", html: () => "You at your desk, talking to the camera. Set up once and film these one after another." },
+  { go: () => tourGo("film"), el: () => tourGroup("broll"),
+    title: "B-roll", html: () => "Short clips of you at work. Each card lists 5 to 7 clips. Have someone film you doing them. We add the words on screen." },
+  { go: () => tourGo("film"), el: () => tourCard(),
+    title: "Each card is one video", html: () => "Each card tells you how to film it and the question to answer. Then:<ul class=\"tour-list\"><li><b>Hook</b>: the first line, the one that makes people stop scrolling.</li><li><b>Outline</b>: the main points, in order.</li><li><b>Script</b>: word for word, only if you need it.</li></ul>Film it your way: read the script, talk through the outline, or just answer the question." },
+  { go: () => tourGo("film"), el: () => tourUpload(tourCard()),
+    title: "Upload on each card", html: () => "Every video has its own <b>Upload footage</b> button. Put that video's clips there, so our editor gets the right clips for the right video. Then tap <b>Video has been filmed</b>." },
+  { go: () => tourGo("review"), el: () => document.querySelector('.nav-item[data-view="review"]'),
+    title: "To Review", html: () => "Your finished videos, ready for you to watch. The number shows how many are waiting." + (tourReviewVideo() ? "" : " Next, we'll show you how to review one, on a practice video.") },
+  { go: () => tourGo("review"), el: () => document.querySelector("#listReview > .card [data-review]") || document.querySelector('.nav-item[data-view="review"]'),
+    title: "1. Open a video", html: () => "Click a video under <b>To Review</b> to open it." },
+  { modal: true, go: tourOpenReview, el: inReviewOr(".rv-play", ".rv-stage"),
+    title: "2. Watch it", html: () => "Press play and watch the whole video." },
+  { modal: true, go: tourOpenReview, el: inReviewOr(".rv-player", ".rv-stage"),
+    title: "3. Pause where you want a change", html: () => "See something you'd change? Pause right there." },
+  { modal: true, go: tourOpenReview, el: inReviewOr(".rv-track", ".rv-stage"),
+    title: "4. Check the playhead", html: () => "Make sure the dot on the bar is right at that moment. Your comment gets pinned there." },
+  { modal: true, go: tourOpenReview, el: inReview(".rv-compose textarea"),
+    title: "5. Type it", html: () => "Type what you want changed in the box on the right." },
+  { modal: true, go: tourOpenReview, el: inReview(".rv-add"),
+    title: "6. Add comment", html: () => "Click <b>Add comment</b>. Don't click Send yet. Add as many comments as you like." },
+  { modal: true, go: tourOpenReview, el: inReview(".rv-when-all"),
+    title: "7. Whole video", html: () => "Want something changed in the whole video, like the music? Click <b>Whole video</b>, type it, then <b>Add comment</b>." },
+  { modal: true, go: tourOpenReview, el: reviewButton(/^Send/),
+    title: "8. Send", html: () => `Done? Click <b>Send changes to the editor</b> at the bottom. All your comments go together. You get <b>${REVISION_ROUNDS} rounds</b> of changes on each video.` },
+  { modal: true, go: tourOpenReview, el: reviewButton(/^Approve video$/),
+    title: "9. Or approve", html: () => "No changes needed? Click <b>Approve video</b>. It goes to Ready to Post." },
   { modal: true, go: tourOpenReview, el: inReview(".rv-list"),
-    title: "Read the feedback", html: () => "All the comments on this video, numbered in the order they come up. Click a comment's time to jump to that moment.<br><br>When your editor answers a comment, their reply shows right under it. Click <b>Reply</b> to answer back." },
-  { modal: true, go: tourOpenReview, el: inReview(".rv-compose"),
-    title: "Comment on any moment", html: () => "Pause where something should change and type it here. Your comment is pinned to that exact second (<b>At 0:12</b>).<br><br>For a suggestion about the whole video, like the music or the pacing, choose <b>Whole video</b>." },
-  { modal: true, go: tourOpenReview, el: inReview(".rv-del"),
-    title: "Change your comments", html: () => "Changed your mind? Click <b>✕</b> to delete one of your comments, then write a new one. Add as many as you like: nothing goes to the editor until you send them." },
-  { modal: true, go: tourOpenReview, el: inReview(".rv-actions"),
-    title: "Send changes, or approve", html: () => `Done? <b>Send changes to the editor</b> and every comment goes to them in one go. You get <b>${REVISION_ROUNDS} rounds</b> of changes on each video. Happy with it? <b>Approve for posting</b>.` },
-  { modal: true, go: tourOpenReview, el: inReview(".rv-version"),
-    title: "When it comes back", html: () => "Your editor makes the changes and the new cut comes back to you here as the next version (v2). Until then you can still watch the video from its card. Pick an earlier version to see the comments you left on it, which ones were fixed, and your editor's replies. Then review it again the same way." },
-  { go: () => { tourGo("videos"); tourTab("review"); }, el: () => document.querySelector("#reviewOptOut .card"),
+    title: "Your comments", html: () => "Your comments show here, in order. If your editor replies, you'll see it right under your comment." },
+  { go: () => tourGo("review"), el: () => document.querySelector("#reviewOptOut .card"),
     title: "Or skip reviewing", html: () => CLIENT.skip_client_review
-      ? "You've opted out of reviewing: we check every video ourselves and post it on its date. Changed your mind? <b>Opt back in</b> here any time."
-      : "Trust us completely? Click <b>Opt out of the reviewing process</b> and you won't have to approve each video. We still check every one ourselves and post it on its date. You can opt back in any time." },
+      ? "You've opted out of reviewing: we check every video ourselves and send it straight to Ready to Post. Changed your mind? <b>Opt back in</b> here any time."
+      : "Trust us completely? Click <b>Opt out of the reviewing process</b> and you won't have to approve each video. We still check every one ourselves and send it straight to Ready to Post. You can opt back in any time." },
+  { go: () => tourGo("post"), el: () => document.querySelector('.nav-item[data-view="post"]'),
+    title: "Ready to Post", html: () => "Your approved videos, ready for you to post. Each one has the video to download, captions to pick from, and how to post it. When it's up, tap <b>Mark posted</b>." },
+  { go: () => tourGo("ideas"), el: () => document.querySelector('.nav-item[data-view="ideas"]'),
+    title: "Ideas", html: () => "Got an idea? Write it here, and add the video that inspired it if there is one. We'll put it in next month's plan.<br><br>Filmed something on your own? Drop it here with a note, like the day you'd love it posted." },
   { go: () => tourGo("calendar"), el: () => document.querySelector('.nav-item[data-view="calendar"]'),
     title: "Content Calendar", html: () => "Every video on the day it posts. Red means it needs you this week. Click one to see where it's at and what's next." },
-  // Personal brands (041): their extra tab.
-  { only: () => CLIENT.personal_brand, go: () => tourGo("ideas"), el: () => document.querySelector('.nav-item[data-view="ideas"]'),
-    title: "Idea Drop", html: () => "Filmed something? Drop the video here any time. Each video becomes its own post: we edit it and send it back for your OK." },
 ];
 function startTour() {
   history.replaceState(null, "", location.pathname + location.hash);
   // Every step outside the review window closes it first.
   const steps = TOUR.filter(t => !t.only || t.only()).map(t => t.modal ? t : { ...t, go: () => { closeVideoModal(); tourReviewOpen = null; return t.go(); } });
-  runTour(steps, { onEnd: () => { closeVideoModal(); tourReviewOpen = null; tourGo("videos"); activeTab = null; renderVideoTabs(); } });
+  runTour(steps, { onEnd: () => { closeVideoModal(); tourReviewOpen = null; tourGo(firstView()); } });
 }
 
 initAuthGate({ resolveAccess: resolveClientPortalAccess, onReady: startApp });

@@ -146,7 +146,7 @@ chk("a client's login now reads that one carousel and its slides, nothing else",
 let cl = await openPage("clients/portal.html", CL, "https://fl.test/clients/test-fully-launched");
 chk("the client: no Carousels page", !cl.d.querySelector('.nav-item[data-view="carousels"]') && !cl.d.getElementById("view-carousels"));
 const crd = () => [...cl.d.querySelectorAll("#listReview .card")].find(c => c.textContent.includes("Gymshark"));
-chk("it's in To review like a video card, with its slides and post date", !!crd() && crd().textContent.includes("Carousel · 1 slide") && crd().querySelectorAll(".car-strip img").length === 1 && /To review\s*1/.test(cl.d.getElementById("videoTabs").textContent.replace(/\s+/g, " ")));
+chk("it's in To review like a video card, with its slides and post date", !!crd() && crd().textContent.includes("Carousel · 1 slide") && crd().querySelectorAll(".car-strip img").length === 1 && cl.d.querySelector('.nav-item[data-view="review"] .n').textContent === "1");
 chk("…and on the calendar on its post date, red (it needs them this week)", [...cl.d.querySelectorAll("#calGrid .cal-item")].some(b => b.textContent.includes("Gymshark") && b.classList.contains("cal-urgent")));
 crd().querySelector("[data-review]").click(); await settle();
 box = cl.d.getElementById("videoModalBox");

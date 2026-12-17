@@ -124,8 +124,8 @@ chk("the database refuses a third round", !!third.error && /both rounds/.test(th
 p = await openPage("clients/portal.html", CL, "https://fl.test/clients/grad-gig", { fetch: fetchDrive });
 button(card(p), /^Review the video$/).click(); await settle();
 box = p.d.getElementById("videoModalBox");
-chk("both used: watch and approve only, and email Tait for anything else", !box.querySelector(".rv-compose") && Array.from(box.querySelectorAll(".rv-actions button")).map(b => b.textContent).join("|") === "Approve for posting" && /tait@fullylaunched.com/.test(box.textContent));
-button(box, /^Approve for posting$/).click(); await settle();
+chk("both used: watch and approve only, and email Tait for anything else", !box.querySelector(".rv-compose") && Array.from(box.querySelectorAll(".rv-actions button")).map(b => b.textContent).join("|") === "Approve video" && /tait@fullylaunched.com/.test(box.textContent));
+button(box, /^Approve video$/).click(); await settle();
 chk("…and approving still works", (await rounds()).status === "ready_to_post");
 p = await openPage("clients/portal.html", CL, "https://fl.test/clients/grad-gig", { fetch: fetchDrive });
 p.w.openClientVideoModal("22222222-2222-2222-2222-222222222222"); await settle();

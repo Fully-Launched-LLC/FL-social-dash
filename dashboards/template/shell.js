@@ -538,13 +538,46 @@ const VIDEO_ACTIONS = {
   submit_footage:          { role: "client", from: ["concept_pending", "to_film", "filmed"], to: "ready_to_edit", label: "Video has been filmed" },
   approve_concept:         { role: "client", from: ["concept_pending"], to: "to_film",         label: "Approve" },
   request_concept_changes: { role: "client", from: ["concept_pending"], to: "scripting", label: "Request changes", needsNote: true, notePrompt: "What would you change? A small part, or the whole idea?" },
-  approve_final:           { role: "client", from: ["client_review"], to: "ready_to_post", label: "Approve for posting" },
+  // Tait, 2026-12-17: "Approve video", the same words as the walkthrough.
+  approve_final:           { role: "client", from: ["client_review"], to: "ready_to_post", label: "Approve video" },
   request_revisions:       { role: "client", from: ["client_review"], to: "with_editor",   label: "Request changes to the video", needsNote: true, notePrompt: "What should change in the video?", destructive: true },
   // Tait, 2026-12-11: a personal brand can throw away an idea they won't
   // film ("Delete idea"). The client portal shows it on To film cards only.
   reject:                  { role: "client", from: ["concept_pending", "to_film"], to: "rejected", label: "Delete idea", destructive: true },
+  // (047) The client posts their own videos (Ready to Post), then marks
+  // each one posted, with the caption they picked (editor_brief.postedCaption).
+  mark_posted:             { role: "client", from: ["ready_to_post"], to: "posted", label: "Mark posted" },
   mark_delivered:          { role: "editor", rpc: "social_editor_mark_delivered", from: ["with_editor"], to: "in_review", label: "Finished — send to Tait" },
 };
+
+// What kind of filming a card needs (Tait, 2026-12-17: film the month in
+// about 2 hours, grouped by where you'll be). The AI team sets
+// editor_brief.kind on each card it writes:
+//   talking_head  you at your desk, talking to the camera
+//   broll         short clips of you at work; editor_brief.brollShots is
+//                 the numbered list of 5 to 7 clips to film (text goes on
+//                 screen in the edit)
+//   photos        photos for carousels; brollShots is the shot list
+//   event         film when it happens; editor_brief.eventDate (else the
+//                 card's film-by date) is the day
+// Older cards without a kind: B-roll when they have brollShots or their
+// format says B-roll, else a talking head.
+const CARD_KINDS = ["talking_head", "broll", "photos", "event"];
+function cardKind(video) {
+  const b = (video && video.editorBrief) || {};
+  const k = String(b.kind || "").toLowerCase().replace(/[\s-]+/g, "_");
+  if (CARD_KINDS.includes(k)) return k;
+  if (k === "b_roll") return "broll";
+  if (k === "photo" || k === "carousel_photos") return "photos";
+  if (brollShots(video).length || /b-?roll/i.test(b.format || "")) return "broll";
+  return "talking_head";
+}
+// The clip (or photo) list on a card: an array of lines, or one line each.
+function brollShots(video) {
+  const s = ((video && video.editorBrief) || {}).brollShots;
+  const list = Array.isArray(s) ? s : typeof s === "string" ? s.split("\n") : [];
+  return list.map(x => String(x == null ? "" : typeof x === "object" ? x.text || x.shot || "" : x).replace(/^\s*\d+[.)]\s*/, "").trim()).filter(Boolean);
+}
 
 // A video's category (its industry), from the start of its title:
 // "AI Systems · A2 · The 8 PM invoice problem" → "AI Systems". Only a
@@ -922,7 +955,7 @@ if (typeof document !== "undefined") document.addEventListener("keydown", e => {
 //   viewVersion an earlier version's number (from the version picker):
 //               plays that cut with the comments left on it, read only
 //   file        { id }: play this exact Drive file (no version picker)
-//   demo        { notes, seconds }: a practice window for the walkthrough
+//   demo        { notes, seconds, src }: a practice window for the walkthrough
 //               when no real video is waiting. A pretend player, these
 //               sample comments, and nothing read from or saved anywhere.
 async function openReviewPlayer(video, opts) {
@@ -1260,7 +1293,10 @@ async function openReviewPlayer(video, opts) {
     if (demo.versions) {
       box.querySelector(".rv-version-slot").outerHTML = `<select class="rv-version" aria-label="Version">${demo.versions.map((v, k) => `<option>${escapeHtml(v)}${k ? "" : " (latest)"}</option>`).join("")}</select>`;
     }
-    showDemoPlayer(); redraw();
+    // A real sample video when there is one (Tait, 2026-12-17), so play,
+    // pause and the playhead work like the real thing; else the pretend clock.
+    if (demo.src) showOwnPlayer({ id: "practice/sample" }, null, demo.src); else showDemoPlayer();
+    redraw();
     return box;
   }
   try { const { data } = await sbClient.auth.getSession(); ME_UID = data && data.session && data.session.user.id; } catch (e) {}

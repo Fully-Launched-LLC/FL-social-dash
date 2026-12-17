@@ -34,17 +34,16 @@ const as = async (uid, sql) => {
 };
 const plus = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
-// The tab: only where it's turned on.
+// The tab (since 2026-12-17 the Ideas tab, for every client; portal-tabs.test.mjs).
 const cp = await openPage("clients/portal.html", CL, "https://fl.test/clients/matteo-warren");
 const nav = cp.d.querySelector('.nav-item[data-view="ideas"]');
-chk("Matteo's portal has an Idea Drop tab", nav && nav.style.display !== "none" && nav.textContent === "Idea Drop");
-chk("…next to To Do and Content Calendar", Array.from(cp.d.querySelectorAll(".nav-item")).map(n => n.textContent).slice(0, 3).join("|") === "To Do|Content Calendar|Idea Drop");
+chk("Matteo's portal has the Ideas tab", nav && nav.style.display !== "none" && nav.dataset.label === "Ideas");
+chk("…fourth of the five tabs", Array.from(cp.d.querySelectorAll(".nav-item")).filter(n => n.style.display !== "none").map(n => n.dataset.view).join() === "film,review,post,ideas,calendar");
 chk("…and no separate Random Video Dump tab", !cp.d.querySelector('.nav-item[data-view="dump"]') && !cp.d.getElementById("view-dump"));
-chk("…the Idea Drop is just a video drop: no Add idea form", cp.d.querySelector("#view-ideas #dumpDrop") && !cp.d.getElementById("ideaAdd") && !cp.d.getElementById("ideaList"));
-chk("…a drop zone that takes videos", cp.d.querySelector("#dumpDrop.dropzone") && cp.d.getElementById("dumpFile").accept === "video/*");
-chk("…empty to start", cp.d.getElementById("dumpList").textContent.includes("Nothing here yet"));
+chk("…a drop zone that takes videos, and the Write an idea form", cp.d.querySelector("#view-ideas #dumpDrop.dropzone") && cp.d.getElementById("dumpFile").accept === "video/*" && !!cp.d.getElementById("ideaText"));
+chk("…empty to start", cp.d.getElementById("dumpList").textContent.includes("Nothing yet"));
 const gg = await openPage("clients/portal.html", CL2, "https://fl.test/clients/grad-gig");
-chk("a client without it has no tab", gg.d.querySelector('.nav-item[data-view="ideas"]').style.display === "none");
+chk("a client that isn't a personal brand has it too now", gg.d.querySelector('.nav-item[data-view="ideas"]').style.display !== "none");
 
 // Drop a video.
 const pick = cp.d.getElementById("dumpFile");
@@ -54,8 +53,9 @@ const cards = (await db.query(`select * from social_videos where client_id='${MW
 const v = cards[0];
 chk("dropping a video makes one card", cards.length === 1, cards);
 chk("…titled from the file", v && v.title === "Random video: coffee shop idea", v && v.title);
+chk("…a personal brand's posts on LinkedIn too", v && v.platform.join() === "linkedin,facebook,instagram", v && v.platform);
 chk("…straight into editing, visible to them", v && v.status === "ready_to_edit" && !!v.concept_approved_at && v.filmed_by === "client");
-chk("…marked as a random video", v && v.editor_brief.source === "random_dump");
+chk("…marked as a random video, no note", v && v.editor_brief.source === "random_dump" && !v.editor_brief.clientNote);
 chk("…edit in 7 days, posts in 14 (Tait's 7 + 7)", v && String(v.due_to_edit).slice(0, 10) === plus(7) && String(v.post_date).slice(0, 10) === plus(14), v && [v.due_to_edit, v.post_date]);
 const clip = (await db.query(`select * from social_footage where video_id='${v && v.id}'`)).rows[0];
 chk("…its file is the card's raw footage, under their random folder", clip && clip.kind === "raw" && clip.name === "coffee shop idea.MOV" && clip.storage_path.startsWith(`${MW}/random/`), clip);
@@ -68,8 +68,9 @@ pick.dispatchEvent(new cp.w.Event("change")); await settle();
 chk("a non-video is turned away", (await db.query(`select count(*)::int n from social_videos where client_id='${MW}'`)).rows[0].n === 1 && /isn't a video/.test(cp.d.getElementById("dumpMsg").textContent));
 
 // Rules the database keeps.
-chk("a client without the tab can't add one", /isn't turned on/.test((await as(CL2, `select social_client_random_video('a.mov','${GG}/random/a.mov')`)).error || ""));
-chk("a file outside their random folder is refused", /isn't in your Random Video Dump/.test((await as(CL, `select social_client_random_video('a.mov','${GG}/random/a.mov')`)).error || ""));
+chk("since 047 any client can add one", !(await as(CL2, `select social_client_random_video('a.mov','${GG}/random/a.mov')`)).error);
+await db.exec(`delete from social_footage where client_id='${GG}'; delete from social_videos where client_id='${GG}'`);
+chk("a file outside their own folder is refused", /isn't in your Ideas folder/.test((await as(CL, `select social_client_random_video('a.mov','${GG}/random/a.mov')`)).error || ""));
 chk("operators can't call it as a client", /Only a client login/.test((await as(OP, `select social_client_random_video('a.mov','${MW}/random/a.mov')`)).error || ""));
 
 // Tait sees it in the pipeline, tagged.
@@ -78,7 +79,7 @@ chk("the operator dashboard tags it Random video", op.d.body.textContent.include
 
 // ── Ideas from the client (the database still keeps them apart) ──
 await db.exec(`insert into social_ideas (client_id,title,source) values ('${MW}','The day I almost quit.','client')`);
-chk("a client without personal brand can't drop one", !!(await as(CL2, `insert into social_ideas (client_id,title,source) values ('${GG}','x','client')`)).error);
+chk("since 047 a client that isn't a personal brand can drop one too", !(await as(CL2, `insert into social_ideas (client_id,title,source) values ('${GG}','x','client')`)).error);
 chk("a client can't drop one as Tait, or starred", !!(await as(CL, `insert into social_ideas (client_id,title,source) values ('${MW}','x','tait')`)).error
   && !!(await as(CL, `insert into social_ideas (client_id,title,source,starred) values ('${MW}','x','client',true)`)).error);
 await db.exec(`insert into social_ideas (client_id,title,source) values ('${MW}','Tait''s own idea','tait')`);

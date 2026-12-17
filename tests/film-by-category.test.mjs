@@ -1,5 +1,7 @@
-// To film, grouped by category, with a filter so a whole category can be
-// filmed in one sitting. Titles without a category keep the plain list.
+// To film used to be grouped by category with a filter (Tait, 2026-10-02).
+// Since 2026-12-17 it's grouped by where you'll film (editor_brief.kind;
+// see portal-tabs.test.mjs): older cards with a category in their title and
+// no kind are all talking heads, in film-by order, with no category filter.
 import { freshDb, makeHarness, checker } from "./harness.mjs";
 
 const db = await freshDb();
@@ -23,22 +25,12 @@ await db.exec(`
 `);
 
 const p = await openPage("clients/portal.html", CL, "https://fl.test/clients/test-fl");
-const heads = () => Array.from(p.d.querySelectorAll("#listToFilm .film-cat-head")).map(h => h.textContent.split(" · ")[0]);
 const titles = () => Array.from(p.d.querySelectorAll("#listToFilm .card [data-open]")).map(b => b.textContent);
-const chips = () => Array.from(p.d.querySelectorAll("#filmCats .chip")).map(c => c.textContent.trim());
-
-chk("filter row shows each category with its count", chips().join("|") === "All categories 5|AI Systems 2|Social Media 1|E-commerce 1|No category 1", chips());
-chk("All: one heading per category, AI first, no-category last", heads().join("|") === "AI Systems|Social Media|E-commerce|No category", heads());
-chk("videos sit under their own heading", titles()[0].startsWith("AI Systems · A2") && titles()[1].startsWith("AI Systems · B12"), titles());
-
-Array.from(p.d.querySelectorAll("#filmCats .chip")).find(c => c.dataset.cat === "AI Systems").click(); await settle();
-chk("picking AI Systems shows only those", titles().length === 2 && titles().every(t => t.startsWith("AI Systems")), titles());
-chk("the pick is remembered", p.w.localStorage.getItem("fs-film-category") === "AI Systems");
-p.d.querySelector('#filmCats .chip[data-cat=""]').click(); await settle();
-chk("All categories brings everything back", titles().length === 5);
-
+chk("no category filter row any more", !p.d.getElementById("filmCats") && !p.d.querySelector("#listToFilm .film-cat-head"));
+chk("older cards without a kind are one Talking heads group", Array.from(p.d.querySelectorAll("#listToFilm .film-group")).map(g => g.dataset.kind).join() === "talking_head" && titles().length === 5);
+chk("…in film-by order, undated last", titles()[0].startsWith("AI Systems · A2") && titles()[4] === "Recreate this Instagram reel", titles());
 const g = await openPage("clients/portal.html", CL2, "https://fl.test/clients/test-gg");
-chk("no categories: no filter row, plain list", g.d.getElementById("filmCats").style.display === "none" && !g.d.querySelector("#listToFilm .film-cat-head") && g.d.querySelectorAll("#listToFilm .card").length === 1);
+chk("another client sees only their own", g.d.querySelectorAll("#listToFilm .card").length === 1);
 
 chk("no page errors", ![...p.ui.errors, ...g.ui.errors, ...p.ui.alerts, ...g.ui.alerts].length, [p.ui.errors, g.ui.errors]);
 console.log(`${counts.pass} passed, ${counts.fail} failed`);

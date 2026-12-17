@@ -92,7 +92,7 @@ const fetchDrive = (url) => {
 };
 const p = await openPage("clients/portal.html", CL, "https://fl.test/clients/hesedea", { fetch: fetchDrive });
 const card = Array.from(p.d.querySelectorAll("#listReview .card")).find(c => c.textContent.includes("Mark's introduction"));
-chk("the final card: Review the video, no Request changes box", !!card && Array.from(card.querySelectorAll(".actions button")).map(b => b.textContent).join("|") === "Review the video|Approve for posting");
+chk("the final card: Review the video, no Request changes box", !!card && Array.from(card.querySelectorAll(".actions button")).map(b => b.textContent).join("|") === "Review the video|Approve video");
 Array.from(card.querySelectorAll("button")).find(b => b.textContent === "Review the video").click(); await settle();
 const box = p.d.getElementById("videoModalBox");
 const vid = box.querySelector("video.rv-video");

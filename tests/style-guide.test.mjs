@@ -123,27 +123,12 @@ chk("words show on the board", [...board().querySelectorAll(".mb-word")].some(w 
 btnIn([...board().querySelectorAll(".mb-tile")].find(x => x.textContent.includes("instagram.com")), "Remove").click(); await settle();
 chk("remove takes it off", !(await db.query(`select 1 from social_moodboard_items where client_id=$1 and kind='link'`, [GG])).rows.length);
 
-// The client, on their portal's own Moodboard tab: sees the board, drops
-// in without choosing a group, and can only remove what they added.
+// Since 2026-12-17 the client portal has no Moodboard tab (its five tabs;
+// portal-tabs.test.mjs). The board's rules for a client still hold.
 const cl = await openPage("clients/portal.html", CL, "https://fl.test/clients/gg");
-cl.d.querySelector('.nav-item[data-view="moodboard"]').click(); await settle();
-const cb = () => cl.d.getElementById("portalMood");
-chk("client portal: a Moodboard tab; Documents stays hidden", !!cl.d.querySelector('.nav-item[data-view="moodboard"]') && cl.d.getElementById("docsNav").style.display === "none");
-chk("client sees the board with Tait's image and words", !!cb().querySelector('.mb-tile img') && cb().textContent.includes("hopeful"));
-chk("no Remove, Note or group picker on Tait's items", !cb().querySelector(`[data-mb-id="${id1}"] button`) && !cb().querySelector("[data-mb-move]"));
-// A file dropped on the paper.
-{ const f = new cl.w.File(["x"], "drop.png", { type: "image/png" }), ev = new cl.w.Event("drop", { bubbles: true, cancelable: true });
-  ev.dataTransfer = { files: [f], getData: () => "" }; cb().querySelector("[data-mb-drop]").dispatchEvent(ev); await settle(); await new Promise(r => setTimeout(r, 50)); await settle(); }
-const dropped = (await db.query(`select section, added_by_role from social_moodboard_items where name='drop.png'`)).rows[0];
-chk("client drops a screenshot anywhere: saved as theirs, no group yet", dropped && dropped.section === null && dropped.added_by_role === "client", dropped);
-pickFile(cl, "mbPick-" + GG, "grade.jpg", "image/jpeg"); await settle(); await new Promise(r => setTimeout(r, 50)); await settle();
-const mine = (await db.query(`select id, section, added_by, added_by_role from social_moodboard_items where name='grade.jpg'`)).rows[0];
-chk("client's upload saved as theirs", mine && mine.added_by === CL && mine.added_by_role === "client", mine);
-chk("their tile says You, with Remove", [...cb().querySelectorAll(".mb-tile")].some(t => t.querySelector(".mb-who").textContent === "You" && btnIn(t, "Remove")));
+chk("client portal: no Moodboard tab; Documents stays hidden", !cl.d.querySelector('.nav-item[data-view="moodboard"]') && !cl.d.getElementById("portalMood") && cl.d.getElementById("docsNav").style.display === "none");
 chk("client can't move Tait's item", (await as(CL, `update social_moodboard_items set section='texture' where id=$1 returning id`, [id1])).data.length === 0);
 chk("client can't remove Tait's item", (await as(CL, `delete from social_moodboard_items where id=$1 returning id`, [id1])).data.length === 0);
-btnIn([...cb().querySelectorAll(".mb-tile")].find(t => t.querySelector(".mb-who").textContent === "You"), "Remove").click(); await settle();
-chk("client removes their own", !(await db.query(`select 1 from social_moodboard_items where name='grade.jpg'`)).rows.length);
 chk("Tait sees the client's additions as theirs", (await (async () => { await as(CL, `insert into social_moodboard_items (client_id,kind,note,section,added_by_role) values ($1,'note','cosy','words','client')`, [GG]);
   op.w.openClientPage(GG, "moodboard"); await settle(); return board().textContent.includes("cosy"); })()));
 chk("no client page errors", !cl.ui.errors.length, cl.ui.errors);

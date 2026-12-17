@@ -1178,3 +1178,50 @@ html body.glass .welcome .steps:empty { display:none; }
 .idea-actions { display:flex; gap:6px; }
 .idea-card .idea-star { background:none; border:0; font-size:18px; cursor:pointer; color:var(--gold, #C4AB82); padding:0; }
 @media (max-width: 900px) { .idea-columns { grid-template-columns:1fr; } .idea-col + .idea-col { border-left:0; padding-left:0; } }
+
+/* ── Client portal: five tabs (Tait, 2026-12-17) ─────────────────────────
+   To Film / To Review / Ready to Post light their count in gold when
+   something is waiting; Ideas and Content Calendar stay quiet. */
+.nav-item .n.has, html body.glass .nav-item .n.has { background:#C4AB82; color:#04101f; border-color:#C4AB82; }
+.empty-tab { padding:18px 20px; }
+/* To Film: a progress bar, then one group per place you'll film. */
+.film-progress { padding:14px 18px; margin-bottom:6px; }
+.film-progress-top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:8px; }
+.film-progress-top b { font-size:1.05rem; }
+.film-progress-bar { height:8px; border-radius:999px; background:var(--line, rgba(255,255,255,.12)); overflow:hidden; }
+.film-progress-bar i { display:block; height:100%; border-radius:inherit; background:#C4AB82; transition:width .4s ease; }
+.film-group { margin-top:22px; }
+.film-group-head h3 { margin:0 0 2px; font-size:1.1rem; }
+.film-group-head p { margin:0 0 10px; }
+.film-where { display:inline-block; font-size:.72rem; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 9px; border-radius:999px; border:1px solid var(--line-strong); vertical-align:2px; margin-left:4px; }
+.film-when { margin:2px 0 8px; padding:8px 12px; border-radius:10px; border:1px solid #C4AB82; }
+.shot-list { margin:2px 0 6px; padding-left:22px; font-size:.92rem; line-height:1.55; }
+.shot-list li { margin-bottom:3px; }
+/* Ready to Post */
+.how-to-post { padding:14px 18px; margin-bottom:14px; }
+.how-to-post summary { cursor:pointer; }
+.how-steps { margin:10px 0 4px; padding-left:22px; line-height:1.6; font-size:.93rem; }
+.how-schedule { margin-top:8px; }
+.how-schedule summary { font-weight:600; font-size:.92rem; }
+.cap-head { display:block; font-size:.72rem; text-transform:uppercase; color:var(--sub); margin:12px 0 6px; }
+.cap-idea { border:1px solid var(--line-strong); border-radius:12px; padding:10px 12px; margin-bottom:8px; }
+.cap-idea.chosen { border-color:#C4AB82; box-shadow:0 0 0 1px #C4AB82 inset; }
+.cap-text { white-space:pre-wrap; font-size:.92rem; line-height:1.5; }
+.cap-btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.post-done { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:14px; }
+.post-card .car-strip a { display:contents; }
+/* Ideas */
+.idea-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start; }
+.idea-box h3 { margin:0 0 10px; font-size:1.1rem; }
+.idea-box textarea, .idea-box input[type=url] { width:100%; font:inherit; font-size:.95rem; }
+.idea-q { margin-top:12px; }
+.idea-yn { display:flex; gap:20px; margin:8px 0; }
+.idea-yn label { display:flex; align-items:center; gap:8px; cursor:pointer; font-size:.95rem; }
+.idea-yn input { width:18px; height:18px; accent-color:#C4AB82; }
+.idea-box .idea-actions { align-items:center; gap:12px; margin-top:12px; flex-wrap:wrap; }
+.idea-label { display:block; font-size:.72rem; text-transform:uppercase; color:var(--sub); margin:6px 0 4px; }
+#dumpForm .dropzone { margin:12px 0 6px; padding:24px 16px; }
+.sent-head { margin:26px 0 10px; font-size:1.05rem; }
+.dump-row .idea-body { white-space:pre-wrap; }
+@media (max-width:860px) { .idea-grid { grid-template-columns:1fr; } }
+@media (max-width:760px) { .sidebar .nav-item { margin:0 2px 4px 0; padding:8px 10px; font-size:13px; gap:6px; } }
