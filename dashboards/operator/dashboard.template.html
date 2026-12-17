@@ -1353,7 +1353,9 @@ const ONBOARDING_STEPS = [
   ["Invited", o => !!o.invited_at], ["Password set", o => !!o.password_set_at],
   ["Brand", o => !!(o.brand && (o.brand.done || ["uploaded", "none", "create_for_me"].includes(o.brand.files)))],
   ["Voice memo", o => !!(o.voice_memo_path || o.voice_memo_sent_at || o.transcript)], ["Transcript", o => !!o.transcript],
-  ["Footage", o => !!o.footage_done_at],
+  // The last step: Inspiration (business) / Your style (personal brands),
+  // or the older Your footage step (Tait, 2026-12-17).
+  ["Inspiration", o => !!((o.brand && o.brand.style && o.brand.style.done) || o.footage_done_at)],
 ];
 function onboardingProgressHtml(c) {
   const o = c.onboarding, done = !!(o && o.completed_at);
@@ -1657,6 +1659,17 @@ document.getElementById("edSend").onclick = async e => {
 // What a client has given us during onboarding (brand, notes), and where
 // Tait pastes the transcript of the voice memo they texted him, then
 // builds their documents (/api/build-documents).
+// Brand files from /welcome's Your brand, grouped by the drop spot they went
+// in (brand.uploads[].kind, Tait 2026-12-17); older uploads have no kind.
+const BRAND_FILE_KINDS = [["logos", "Logos"], ["product_photos", "Product photos"], ["brand_info", "Information about their brand"], ["fonts", "Fonts"], ["colors", "Colors"]];
+const BRAND_SOCIALS = [["instagram", "Instagram"], ["facebook", "Facebook"], ["tiktok", "TikTok"]];
+function brandFilesByKind(files, fileLinks) {
+  const known = new Set(BRAND_FILE_KINDS.map(([k]) => k));
+  const groups = BRAND_FILE_KINDS.map(([k, label]) => [label, files.filter(f => f.kind === k)])
+    .concat([[files.some(f => known.has(f.kind)) ? "Other brand files" : "", files.filter(f => !known.has(f.kind))]])
+    .filter(([, list]) => list.length);
+  return groups.map(([label, list]) => `${label ? `<div class="meta" style="margin-top:6px"><b>${escapeHtml(label)} (${list.length})</b></div>` : ""}${fileLinks(list)}`).join("");
+}
 async function openOnboarding(clientId) {
   const c = CLIENT_BY_ID[clientId];
   if (!c) return;
@@ -1690,9 +1703,10 @@ async function openOnboarding(clientId) {
     <h2>${escapeHtml(c.name)}: onboarding</h2>
     <div class="modal-meta">${escapeHtml(s.label)}${ob.invited_email ? " · invited " + escapeHtml(ob.invited_email) : ""}</div>
     ${b.voice ? `<div class="modal-field"><b>Their voice</b><div>${b.linkedin_url ? `LinkedIn: <a href="${escapeHtml(b.linkedin_url)}" target="_blank" rel="noopener">${escapeHtml(b.linkedin_url)}</a>${b.linkedin_ok ? " (they said: grab my voice from there)" : ""}<br>` : ""}${brandFiles.length ? `Voice documents (${brandFiles.length}):<br>${fileLinks(brandFiles)}` : "No documents: use their LinkedIn."}</div></div>` : ""}
-    ${b.style ? `<div class="modal-field"><b>Their style</b><div>${b.style.build_for_me ? "They asked us to build their style for them." : (b.style.links || []).map(l => /^https?:/i.test(l) ? `<a href="${escapeHtml(l)}" target="_blank" rel="noopener">${escapeHtml(l)}</a>` : escapeHtml(l)).join("<br>")}${b.style.notes ? `<div class="meta" style="margin-top:6px">What they like: ${escapeHtml(b.style.notes)}</div>` : ""}</div></div>` : ""}
+    ${b.style ? `<div class="modal-field"><b>${b.voice ? "Their style" : "Inspiration"}</b><div>${b.style.build_for_me ? "They asked us to build their style for them." : (b.style.links || []).map(l => /^https?:/i.test(l) ? `<a href="${escapeHtml(l)}" target="_blank" rel="noopener">${escapeHtml(l)}</a>` : escapeHtml(l)).join("<br>")}${b.style.notes ? `<div class="meta" style="margin-top:6px">What they like: ${escapeHtml(b.style.notes)}</div>` : ""}</div></div>` : ""}
     ${!b.voice && Object.keys(b).length ? modalField("Brand", [b.files === "create_for_me" ? "No brand files yet: they asked us to create them" : b.files === "none" ? "They don't have any brand files" : b.files === "uploaded" && !brandFiles.length ? "Brand files: uploaded to their Important Documents folder" : "", b.fonts && "Fonts: " + b.fonts, (b.colors || []).length && "Colors: " + b.colors.join(", "), b.aesthetic && "Look and feel: " + b.aesthetic, b.links && "Looks they love: " + b.links].filter(Boolean).join("\n")) : ""}
-    ${!b.voice && brandFiles.length ? `<div class="modal-field"><b>Brand files (${brandFiles.length})</b><div>${fileLinks(brandFiles)}</div></div>` : ""}
+    ${!b.voice && brandFiles.length ? `<div class="modal-field"><b>Brand files (${brandFiles.length})</b><div>${brandFilesByKind(brandFiles, fileLinks)}</div></div>` : ""}
+    ${!b.voice && b.socials && Object.keys(b.socials).length ? `<div class="modal-field"><b>Social media</b><div>${BRAND_SOCIALS.filter(([k]) => b.socials[k]).map(([k, label]) => `${label}: ${/^https?:\/\//i.test(b.socials[k]) ? `<a href="${escapeHtml(b.socials[k])}" target="_blank" rel="noopener">${escapeHtml(b.socials[k])}</a>` : escapeHtml(b.socials[k])}`).join("<br>")}</div></div>` : ""}
     ${ob.voice_memo_path ? `<div class="modal-field"><b>Voice memo</b>${SIGNED[ob.voice_memo_path] ? `<audio controls preload="none" src="${escapeHtml(SIGNED[ob.voice_memo_path])}" style="width:100%;margin:4px 0"></audio><a class="btn" href="${escapeHtml(SIGNED[ob.voice_memo_path])}" target="_blank" rel="noopener" download>Download the voice memo</a>` : `<div>Uploaded ${escapeHtml(niceDate(String(ob.voice_memo_uploaded_at || "").slice(0, 10)))}</div>`}</div>` : ""}
     ${ob.footage_done_at || footageFiles.length || (ob.footage || {}).drive_link ? `<div class="modal-field"><b>Footage</b><div>${(ob.footage || {}).drive_link ? `Google Drive folder: <a href="${escapeHtml(ob.footage.drive_link)}" target="_blank" rel="noopener">${escapeHtml(ob.footage.drive_link)}</a><br>` : ""}${footageFiles.length ? `${footageFiles.length} file${footageFiles.length === 1 ? "" : "s"} uploaded:<br>${fileLinks(footageFiles)}` : (ob.footage || {}).none ? "They don't have any footage yet." : ""}</div></div>` : ""}
     ${Object.keys(a).length ? modalField("Their written notes", Object.entries(a).map(([k, v]) => qText(k) + "\n" + v).join("\n\n")) : ""}

@@ -71,10 +71,18 @@ tc().querySelector("[data-tour-done]").click(); await settle();
 chk("Got it closes everything, back on To Do", !tc() && !spot() && !modalOpen() && tp.d.querySelector(".view.active").id === "view-videos");
 chk("no page errors", !tp.ui.errors.length && !tp.ui.alerts.length, [tp.ui.errors, tp.ui.alerts]);
 
+// Already onboarded, password made, but never marked done (e.g. an older
+// page): the portal still opens, it doesn't send them back to a password page.
+await db.exec(`update social_client_onboarding set completed_at = null`);
+const stuck = await openPage("clients/portal.html", CL, "https://fl.test/clients/hesedea");
+chk("already onboarded with a password: never sent back to /welcome", !stuck.ui.errors.some(e => /navigation/i.test(e)) && !!stuck.d.querySelector("#listReview .card"));
+
 // A client with the full onboarding still gets every step.
 await db.exec(`update social_clients set skip_onboarding = false; update social_client_onboarding set completed_at = null`);
 const full = await openPage("welcome.html", CL, "https://fl.test/welcome");
 chk("without it: after the password, the usual steps", full.d.querySelector("#stepBody [data-current]").dataset.current === "welcome" && full.d.querySelectorAll("#steps button").length === 4);
+const full2 = await openPage("clients/portal.html", CL, "https://fl.test/clients/hesedea");
+chk("…and until they finish, the portal sends them back to /welcome", full2.ui.errors.some(e => /navigation/i.test(e)));
 
 console.log(`${counts.pass} passed, ${counts.fail} failed`);
-if (counts.fail) process.exit(1);
+process.exit(counts.fail ? 1 : 0);   // the portal leaves timers running

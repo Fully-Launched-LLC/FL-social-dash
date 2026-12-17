@@ -776,14 +776,30 @@ they can stop and come back:
 1. **Create your password** — one big page on its own, two boxes with a
    show-password (eye) button.
 2. The steps, with tabs across the top. A step opens only once the one
-   before it is done: **Welcome** ("around 30 minutes, come back any
-   time", Start) → **Your brand** (drag-and-drop brand files, or "I don't
-   have any brand files") → **The questions** (the client's own list,
+   before it is done. For a business client (Tait, 2026-12-17,
+   small-business consistent-content direction): **Welcome** ("around 30
+   minutes, come back any time", Start) → **Your brand**, three optional
+   parts: footage (a Google Drive folder link, "Set the folder to Anyone
+   with the link can view", or "Prefer to send it straight to us? Upload it
+   here": files or whole folders, saved in the `footage` step as before),
+   brand files ("Upload any documents you have related to your brand", one
+   drop spot each for logos, product photos, information about the brand,
+   fonts, colors; stored at `<client_id>/brand/<kind>/…` and in
+   `brand.uploads` with their `kind`), and Instagram / Facebook / TikTok
+   links (`brand.socials`); **Continue** once anything is added, or "I don't
+   have any of these" → **The questions** (a gold note box on top: read the
+   questions, answer in one voice memo, talk like you'd explain it to a
+   friend, you don't need to answer them all; the client's own list,
    `social_clients.onboarding_questions`, or the standard 30 in
    `ONBOARDING_QUESTIONS` in shell.js; `[story]` prompts marked "Story";
    `questionsFor()`; and a voice memo recorder on the same page: record in the
-   browser, or upload a recording) → **Your footage** (drag-and-drop files
-   or whole folders, and/or a Google Drive folder link).
+   browser, or upload a recording) → **Inspiration** ("Paste 1 to 3 videos
+   or accounts whose style you like", or "I don't have any inspiration.
+   Build it for me."; the same `brand.style = { links, notes, build_for_me,
+   done }` as personal brands' Your style) with **I'm done, take me to my
+   portal**. The old **Your footage** step is gone; someone who stopped
+   after the questions on the older steps lands on Inspiration. No
+   migration (all in the existing `brand` / `footage` JSON).
 3. Their portal, `/clients/<slug>?tour=1`: a walkthrough (`startTour` in
    the client portal; Tait, 2026-10-06). Each step opens the right page,
    dims everything else and rings one thing in gold, with the card beside it
@@ -795,13 +811,22 @@ they can stop and come back:
    then "Bookmark this page". The footage folder is left out on purpose.
    Steps that don't apply to a client are skipped.
 
+**Until onboarding is finished, opening the portal always sends the
+contact back to `/welcome`**, which opens on the step where they stopped
+(Tait, 2026-12-17; before, only until they'd made a password). Not for
+members (039), operators, clients who finished, or an already-onboarded
+client (`skip_onboarding`) who has made their password.
+
 Uploads (migration 010) go to the private `onboarding` storage bucket,
-`<client_id>/brand/`, `/voice-memo/`, `/footage/<batch>/<folder path>`. A
+`<client_id>/brand/` (`brand/<kind>/` from 2026-12-17), `/voice-memo/`, `/footage/<batch>/<folder path>`. A
 client can only add to and read their own folder; operators read all.
 Files are sent as they are (full quality); anything over 6 MB goes as a
 resumable upload (tus, 6 MB pieces). Clients → **Onboarding** on the
-operator dashboard lists the brand files and footage as links, plays the
-voice memo with a download button, and shows the Drive link.
+operator dashboard lists the brand files (grouped by kind; older uploads
+without a kind under "Other brand files") and footage as links, their
+social links, their Inspiration, plays the voice memo with a download
+button, and shows the Drive link. The progress bar's last step is
+Inspiration (or the older Footage step).
 
 Tait gets the transcript himself and pastes it in Clients → **Onboarding**;
 **Save and build documents** calls `/api/build-documents` (operators only,
@@ -822,8 +847,9 @@ documents failed, and the client's welcome page says so. The Content Ideas docum
 Tait's content research. Operators see each client's progress on Clients,
 and **Onboarding** shows what they sent, the transcript box, the documents,
 "Save and build / rebuild documents", and a preview of their steps
-(`/welcome?client=<slug>`). A client who hasn't finished gets a "Finish
-setting up" card on their To Do.
+(`/welcome?client=<slug>`). An operator viewing the portal of a client who
+hasn't finished sees a "Finish setting up" card (the client is sent to
+`/welcome` instead).
 
 ## The content team without Paperclip (2026-11-05)
 
