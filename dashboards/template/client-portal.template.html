@@ -1028,7 +1028,7 @@ function renderOnboardBanner() {
   const o = ONBOARDING;
   document.getElementById("onboardBanner").innerHTML = o && o.invited_at && !o.completed_at && !CLIENT.skip_onboarding && !IS_MEMBER ? `
     <div class="card" style="border-color:var(--gold)"><div class="row" style="border:0;padding:0">
-      <div class="left"><b>Finish setting up your account</b><div class="meta">A few quick steps (your brand, a voice memo and your footage) so we can make content that sounds like you.</div></div>
+      <div class="left"><b>Finish setting up your account</b><div class="meta">A few quick steps (your brand, a voice memo and the styles you like) so we can make content that sounds like you.</div></div>
       <a class="btn accent" href="/welcome${IS_OPERATOR ? "?client=" + encodeURIComponent(CLIENT.slug) : ""}">Continue</a></div></div>` : "";
 }
 
@@ -1091,12 +1091,15 @@ async function startApp(user, access) {
     document.getElementById("docsNav").style.display = "";
     renderDocuments();
   }
-  // Invited but no password yet: the password page first. Nothing here
-  // shows until they've made one. (Not for clients who finished the older
-  // onboarding before the password step existed, or for someone else on
-  // their team, a member (039), whose onboarding isn't theirs.)
+  // Until onboarding is finished, the contact always goes back to /welcome,
+  // which opens on the step where they stopped (Tait, 2026-12-17; before,
+  // only until they'd made a password). Not for clients who finished the
+  // older onboarding, for someone else on their team, a member (039), whose
+  // onboarding isn't theirs, or, once their password is made, for an
+  // already-onboarded client (skip_onboarding, 015: nothing else to do).
   IS_MEMBER = !IS_OPERATOR && !!(await sbClient.rpc("social_is_client_member")).data;
-  if (!IS_OPERATOR && !IS_MEMBER && ONBOARDING && ONBOARDING.invited_at && !ONBOARDING.password_set_at && !ONBOARDING.completed_at) {
+  if (!IS_OPERATOR && !IS_MEMBER && ONBOARDING && ONBOARDING.invited_at && !ONBOARDING.completed_at
+      && (!ONBOARDING.password_set_at || !CLIENT.skip_onboarding)) {
     location.replace("/welcome");
     return;
   }
