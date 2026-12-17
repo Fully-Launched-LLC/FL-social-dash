@@ -14,6 +14,18 @@ does the job the way the trained role would, and stops at Tait's gates.
 The bridge runs with `PAPERCLIP=off` (it still moves footage, transcribes
 voice memos and sends notifications).
 
+## The direction (Tait, 2026-12-17)
+
+For small local business clients: **consistency, not viral.** 6 posts a
+week (2 talking heads, 2 B-roll with text on screen, 2 carousels), filmed
+in about 2 hours a month, reviewed in about 2 hours, posted by the client.
+Talking heads = who they are and what they're building; B-roll = what they
+do, as 5 to 7 simple clips; carousels = their story with their photos, in
+their voice. Client ideas go into the next month. Tait wants to be
+hands-off. Where older training talks about viral structure, outliers or
+retention tricks, treat it as an optional packaging tool for these
+clients; this direction wins where they conflict.
+
 ## Always, before any job
 
 1. `team/PRINCIPLES.md` (Tait is the only rule maker; substance only from
@@ -32,7 +44,9 @@ voice memos and sends notifications).
 | Identity (offer, 3-3-3, voice, stories) | Account Manager | `identity-doc` |
 | Research, outliers, formats | Content Researcher | `research-doc` (Apify; say the cost first) |
 | "write <client> ideas" (after the weekly topic finds text) | Content Researcher | read the newest `clients/<slug>/research/private/topic-finds/*.md` (run `bridge.py topics find --client <slug>` if it's over a week old), then file 10-15 ideas with `bridge.py idea add --source research` (source detail + link, format, why); weight toward the client's own job requests, tag those "From <client>'s job requests"; skip anything under "Already on the board" |
-| content ideas, a monthly plan | Content Strategist, then Content Expert scores | `content-engine` |
+| a small business's month / first week | Content Strategist + Content Writer, Content Expert checks, Content Simplifier briefs Tait | `format-fit` (once, after onboarding), then `small-biz-plan` |
+| a client note, a dropped video, review feedback, a client idea | Team Lead reads it, then the role that acts on it | `client-notes` |
+| content ideas, a monthly plan (personal brands) | Content Strategist, then Content Expert scores | `content-engine` |
 | scripts, hooks, a month of cards | Content Writer, then Content Expert | `content-engine` + `content-system` step 10b |
 | a card a client sent back | Content Writer (fix exactly what they asked) | `bridge.py card get/put` |
 | short summaries for Tait | Content Simplifier | |
@@ -42,10 +56,11 @@ voice memos and sends notifications).
 | copy one animation/motion graphic exactly | Motion Designer | `/reanimate` (measured match), render with HyperFrames, save to `graphics/INDEX.md` |
 | "what have we learned", lessons to approve, after a delivery | Team Lead | `content-growth` |
 
-Every script also follows `team/viral-structure.md` (teaching) or Tait's
+Personal brands' scripts also follow `team/viral-structure.md` (teaching) or Tait's
 5-part story (`team/storytelling-methods.md`), `library/retention/tension-loops.md`
 (read all of it), `team/kallaway-style-guide.md` and `team/content-rules-2026.md`.
-Run the skill's own checker before showing Tait anything.
+Run the skill's own checker before showing Tait anything. For small
+business clients those are optional tools (see The direction above).
 
 ## Tait's gates (unchanged)
 

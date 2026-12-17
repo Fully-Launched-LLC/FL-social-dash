@@ -27,11 +27,18 @@ make sure that the workflow is dialed."). 3-5 are internal and stay on.
 
 The client's own time: CLIENT_TZ_<SLUG>=-6 in bridge.env (hours from UTC),
 Manila (+8) when it isn't set. posts_per_week comes from social_clients
-(migration 042), 5 when the column isn't there yet.
+(migration 042), 5 when the column isn't there yet. It counts VIDEOS only
+(Tait, 2026-12-17: a small business posts 6 a week, 2 talking heads + 2
+B-roll + 2 carousels, so posts_per_week is 4; carousels are planned on top,
+bridge/small_biz.py), and a moved card only lands on that cadence's posting
+days (CADENCE_DAYS, as the Posting plan and post_reminders.py: 4 = Mon, Tue,
+Thu, Fri).
 """
 import datetime as dt
 import math
 import re
+
+from post_reminders import CADENCE_DAYS
 
 MANILA = 8
 SEND_FROM_HOUR = 8
@@ -78,10 +85,12 @@ def counts_on_calendar(v):
 
 
 def open_slot(cards, per_week, earliest, skip_id=None):
-    """The first day on or after `earliest` with room for one more video: at
-    5 a week or fewer, weekdays only, one a day; more than 5, any day. And
+    """The first day on or after `earliest` with room for one more video:
+    up to 7 a week, only the cadence's posting days (CADENCE_DAYS: 5 =
+    weekdays, 4 = Mon/Tue/Thu/Fri), one a day; more than 7, any day. And
     never more than per_week in that Monday-to-Sunday week."""
-    per_day = 1 if per_week <= 5 else math.ceil(per_week / 7)
+    per_day = 1 if per_week <= 7 else math.ceil(per_week / 7)
+    days = set(CADENCE_DAYS.get(per_week, range(7)))   # JS weekdays, 0 = Sunday
     by_day, by_week = {}, {}
     for v in cards:
         if v["id"] == skip_id or not counts_on_calendar(v):
@@ -93,7 +102,7 @@ def open_slot(cards, per_week, earliest, skip_id=None):
     d = earliest
     for _ in range(366):
         wk = d - dt.timedelta(days=d.weekday())
-        if d.strftime("%m-%d") not in NO_POST_DAYS and (per_week > 5 or d.weekday() < 5) and by_day.get(d, 0) < per_day and by_week.get(wk, 0) < per_week:
+        if d.strftime("%m-%d") not in NO_POST_DAYS and ((d.weekday() + 1) % 7 in days) and by_day.get(d, 0) < per_day and by_week.get(wk, 0) < per_week:
             return d
         d += dt.timedelta(days=1)
     return earliest
