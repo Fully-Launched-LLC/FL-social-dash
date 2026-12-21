@@ -77,8 +77,6 @@ def main():
     # (/welcome?mode=reset). vercel.json rewrites /welcome here.
     write("welcome.html", inline_shell((TEMPLATE_DIR / "welcome.template.html").read_text()))
 
-    # TODO: Add robots.txt Disallow after Google drops /operator/ from its index, around March 2027
-
     # The Fully Launched logo (white, from fullylaunched.com), shown in each
     # page's sidebar and on the login screen.
     (DIST_DIR / "assets").mkdir(parents=True, exist_ok=True)
