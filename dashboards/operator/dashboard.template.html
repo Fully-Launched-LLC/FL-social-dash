@@ -209,6 +209,7 @@ body.navy-work .main .board-col.drop { background:rgba(255,255,255,.10); }
   <div class="nav-item" data-view="clients" data-label="Clients">Clients<span class="n" id="navClientsN" hidden></span></div>
   <div class="nav-item" data-view="calendar" data-label="Content Calendar">Content Calendar</div>
   <div class="nav-item" data-view="performance" data-label="Performance">Performance</div>
+  <div class="nav-item" data-view="broll" data-label="B-roll">B-roll</div>
   <div class="nav-item" data-view="library" data-label="Assets">Assets</div>
   <div class="nav-item" data-view="editors" data-label="Editors">Editors</div>
   <div class="nav-item" data-view="aiteam" data-label="Agent room">Agent room<span class="n" id="navAgentN" hidden></span></div>
@@ -253,6 +254,11 @@ body.navy-work .main .board-col.drop { background:rgba(255,255,255,.10); }
     </div>
     <div class="client-tabs" id="cpTabs"></div>
     <div id="cpBody"></div>
+  </section>
+
+  <section class="view" id="view-broll">
+    <div class="page-head"><div><h1>B-roll</h1><p>Every clip in your clients' Google Drive B-roll folders, tagged so you can search it.</p></div></div>
+    <div id="brollBody"></div>
   </section>
 
   <section class="view" id="view-library">
@@ -406,7 +412,7 @@ async function loadLiveData() {
       postsPerWeek: c.posts_per_week || null,   // Posting plan target (042); null = none
       postTime: c.post_time || null, postTimezone: c.post_timezone || null,   // usual posting time + zone (043)
       driveFolders: { footageUploads: f.footage_uploads, finalEdits: f.final_edits, brandVoice: f.brand_voice,
-        root: f.root, importantDocuments: f.important_documents, previousContent: f.previous_content, randomVideos: f.random_videos },
+        root: f.root, importantDocuments: f.important_documents, previousContent: f.previous_content, randomVideos: f.random_videos, brollLibrary: f.broll_library },
     };
   });
   CLIENT_BY_ID = {};
@@ -1436,6 +1442,7 @@ function openClientPanel(clientId) {
     <label style="display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;font-size:0.9rem"><input type="checkbox" id="cpHideMood" ${c.hideMoodboard ? "checked" : ""} style="width:auto;margin-top:3px">
       <span>Hide the Moodboard tab on their portal</span></label>
     ${lbl("Random Video Dump folder (Google Drive link)")}<input type="text" id="cpRandomFolder" value="${escapeHtml(f.randomVideos || "")}" style="width:100%;margin-bottom:10px">
+    ${lbl("B-roll library folder (Google Drive link)")}<input type="text" id="cpBroll" value="${escapeHtml(f.brollLibrary || "")}" style="width:100%;margin-bottom:10px">
     ${lbl("Finished video folder (Google Drive link)")}<input type="text" id="cpFinal" value="${escapeHtml(f.finalEdits || "")}" style="width:100%;margin-bottom:10px">
     ${lbl("Brand guidelines (Google Doc link — the editor sees it on every video)")}<input type="text" id="cpBrand" value="${escapeHtml(f.brandVoice || "")}" style="width:100%;margin-bottom:10px">
     <h3 style="font-size:0.85rem;margin:16px 0 4px;color:var(--sub)">Documents <span style="font-weight:400">— the client sees these on their portal's Documents page, except Team only ones (you and the editors only, like Content Research)</span></h3>
@@ -1523,6 +1530,8 @@ function openClientPanel(clientId) {
     };
     const randomFolder = document.getElementById("cpRandomFolder").value.trim() || null;
     if (randomFolder || f.randomVideos) folders.random_videos = randomFolder;   // 041
+    const brollFolder = document.getElementById("cpBroll").value.trim() || null;
+    if (brollFolder || f.brollLibrary) folders.broll_library = brollFolder;   // 052
     let folderRes = await sbClient.from("social_drive_folder_links").upsert(folders, { onConflict: "client_id" });
     // Before migration 008 there are no root / Important Documents /
     // Previous Content columns: save the rest rather than fail.
@@ -3096,7 +3105,9 @@ function renderAll() {
   if (document.getElementById("view-client").classList.contains("active")) renderClientPage();
   renderLibrary();
   renderPerformance();
+  renderBrollPage();
 }
+const renderBrollPage = () => renderBroll(document.getElementById("brollBody"), { client: CLIENT_BY_ID[globalClientFilter] ? globalClientFilter : "all" });
 
 // ---------- Performance (Tait, 2026-12-28; migration 051) ----------
 // One month per client, typed in by hand (nothing is pulled in or sent on
@@ -3274,7 +3285,7 @@ async function resolveOperatorAccess(sb, user) {
 
 initAuthGate({
   resolveAccess: resolveOperatorAccess,
-  onReady: async (user, access) => { ME = access.roleRow; initRouter("desk"); await loadLiveData(); await loadPerformance(); },
+  onReady: async (user, access) => { ME = access.roleRow; initRouter("desk"); await loadLiveData(); await Promise.all([loadPerformance(), loadBroll().then(renderBrollPage)]); },
 });
 </script>
 </body>

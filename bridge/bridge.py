@@ -33,6 +33,7 @@ Only standard-library Python. ffmpeg is needed for transcription.
 """
 import argparse, datetime as dt, json, os, pathlib, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import broll
 import filming
 import small_biz
 import post_reminders
@@ -1559,6 +1560,10 @@ def check(sb, verbose=True):
         log += move_footage(sb, st)
     except Exception as e:
         log.append(f"footage: {e}")
+    try:   # the B-roll library in Drive (Tait, 2026-12-28)
+        log += broll.sync(sb, st, find_drive_folder, folder_id_of, drive_id, audio_seconds) if DRIVE_ROOT else []
+    except Exception as e:
+        log.append(f"b-roll: {e}")
     try:   # a client's note on a dropped video sets its post date (Tait, 2026-12-17)
         log += schedule_client_notes(sb)
     except Exception as e:
@@ -2121,6 +2126,8 @@ def main(argv=None):
     dg = sub.add_parser("doc-get"); dg.add_argument("--client", required=True); dg.add_argument("--kind", required=True, choices=DOC_KINDS)
     m = sub.add_parser("moodboard"); m.add_argument("action", choices=["get", "used", "place"]); m.add_argument("--client", required=True, help="a portal address, or 'house'")
     m.add_argument("--id", help="place: the item's id"); m.add_argument("--section", choices=MOOD_SECTIONS, help="place: its group")
+    s = sub.add_parser("broll", help="the B-roll library in Google Drive: setup a client's folder, sync new clips now, list / search")
+    s.add_argument("action", choices=["setup", "sync", "list"]); s.add_argument("--client"); s.add_argument("--q", default="")
     s = sub.add_parser("assets", help="the Assets library: sync, list, add a file, favourite one for a client, build a client's folder")
     s.add_argument("action", choices=["sync", "list", "add", "favorite", "unfavorite", "export"]); s.add_argument("--kind", choices=["music", "sfx", "lut", "motion", "font", "broll"])
     s.add_argument("--client", help="a portal address: list/favorite/unfavorite/export for that client")
@@ -2513,6 +2520,18 @@ def main(argv=None):
                 line += "  (new)"
             print(line)
         print(f"{len(items)} item(s). Files in {folder}" if items else "The moodboard is empty.")
+    elif a.cmd == "broll":
+        if a.action != "sync" and not a.client:
+            sys.exit("Say which client: --client <slug>")
+        st = load_state()
+        if a.action == "setup":
+            print(broll.setup(sb, client_by_slug(sb, a.client), st, find_drive_folder, folder_id_of, drive_id))
+        elif a.action == "sync":
+            print("\n".join(broll.sync(sb, st, find_drive_folder, folder_id_of, drive_id, audio_seconds, only=a.client, force=True)) or "Nothing new.")
+        else:
+            for r_ in broll.find(sb, client_by_slug(sb, a.client)["id"], a.q):
+                print(f"{r_['title']} [{r_['clip_group']}] {r_['seconds'] or ''}s  {', '.join(r_['tags'])}\n   {r_['file_name']}  https://drive.google.com/file/d/{r_['drive_file_id']}/view"
+                      + "".join(f"\n   {m['from']:g}-{m['to']:g}s: {m['what']}" for m in r_["moments"]))
     elif a.cmd == "assets":
         if a.action == "sync":
             print(sync_assets(sb))

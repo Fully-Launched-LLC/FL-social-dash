@@ -460,5 +460,70 @@ check("small biz: edit by 7 days out, else 2 days before, never before today", s
 check("filming: 4 a week moves only onto Mon/Tue/Thu/Fri", filming.open_slot([], 4, dt.date(2026, 12, 16)) == dt.date(2026, 12, 17)
       and filming.open_slot([card("a", "2026-12-17", None)], 4, dt.date(2026, 12, 16)) == dt.date(2026, 12, 18))
 check("edit jobs: a photos card is never sent to the editor", bridge.plan_edit_jobs([{"id": "p", "client_id": "c", "status": "ready_to_edit", "editor_brief": {"kind": "photos"}}], {"c"}, set(), {})["start"] == [])
+# The B-roll library (Tait, 2026-12-28; bridge/broll.py), with a pretend Drive.
+import broll
+check("b-roll: stills are spread out, never at the ends", broll.frame_times(8) == [1, 3, 5, 7] and len(broll.frame_times(600)) == 12 and broll.frame_times(None) == [0], broll.frame_times(8))
+ans = broll.parse_answer('Sure! {"title": "Hands pouring", "group": "hands at WORK", "tags": ["Close Up", "close up", "soap"], "moments": [{"from": 2, "to": 99, "what": "The pour"}, {"from": 5, "to": 5, "what": "x"}, {"what": "y"}]}', 20, ["Hands at work"])
+check("b-roll: Claude's answer is cleaned up", ans["clip_group"] == "Hands at work" and ans["tags"] == ["close up", "soap"] and ans["moments"] == [{"from": 2.0, "to": 20.0, "what": "The pour"}], ans)
+check("b-roll: no usable answer is None", broll.parse_answer("I can't see it", 5, []) is None and broll.parse_answer('{"title": ""}', 5, []) is None)
+check("b-roll: a group is always a safe folder name", broll.clean_group("../../etc/x") == "Etc x" and broll.clean_group("") == "Other" and "/" not in broll.clean_group("a/b"), broll.clean_group("../../etc/x"))
+
+class BrollSB:
+    def __init__(self, links, videos=()): self.links, self.videos, self.rows, self.uploads = links, list(videos), [], []
+    def select(self, table, q=""):
+        if table == "social_drive_folder_links": return self.links
+        if table == "social_clients": return [{"id": "c1", "name": "Soap", "slug": "soap"}]
+        if table == "social_videos": return self.videos
+        return [dict(r) for r in self.rows]
+    def insert(self, table, row, **k):
+        r = dict({"id": f"r{len(self.rows)}", "status": "new", "clip_group": None, "removed_at": None}, **row); self.rows.append(r); return [dict(r)]
+    def update(self, table, match, patch):
+        for r in self.rows:
+            if r["id"] == match["id"]: r.update(patch)
+with tempfile.TemporaryDirectory() as d:
+    lib, card = pathlib.Path(d) / "lib", pathlib.Path(d) / "card"
+    (lib / "My own folder").mkdir(parents=True); card.mkdir()
+    for f in (lib / "a.mov", lib / "b.mov", lib / "My own folder" / "c.mp4", card / "d.mov", lib / "notes.txt", lib / "syncing.mov"): f.write_text(f.name)
+    ids = {}   # like Drive: a file keeps its id when it moves
+    did = lambda p: "local-1" if p.name == "syncing.mov" else ids.setdefault(p.read_text(), "id-" + p.read_text()) if p.is_file() else None
+    sbx = BrollSB([{"client_id": "c1", "broll_library": "https://x/folders/lib", "footage_uploads": "https://x/folders/raw"}],
+                  [{"id": "v1", "editor_brief": {"kind": "broll", "rawFootageUrl": "https://x/folders/card"}}])
+    where = {"lib": lib, "card": card}
+    asked, real_look = [], broll.look_at
+    def look(sb, row, info, name, groups, secs, ask):
+        asked.append(info["path"].name)
+        if info["path"].name == "b.mov": raise RuntimeError("bad file")
+        return {"title": info["path"].name, "clip_group": "Hands at work", "tags": [], "moments": [], "status": "ready"}
+    def claude_down(*a): raise broll.ClaudeUnavailable("usage limit")
+    broll.look_at = look
+    try:
+        stx, clock = {}, [1000.0]
+        go = lambda: broll.sync(sbx, stx, lambda i, s: where.get(i), bridge.folder_id_of, did, None, now=lambda: clock[0])
+        by = lambda n: next((r for r in sbx.rows if r["file_name"] == n), None)
+        go()
+        check("b-roll: only finished clips are listed", sorted(r["file_name"] for r in sbx.rows) == ["a.mov", "b.mov", "c.mp4", "d.mov"], sbx.rows)
+        check("b-roll: a dropped clip is filed into its group", (lib / "Hands at work" / "a.mov").exists() and not (lib / "a.mov").exists())
+        check("b-roll: a clip already in a folder stays, under that folder's name", (lib / "My own folder" / "c.mp4").exists() and by("c.mp4")["clip_group"] == "My own folder")
+        check("b-roll: a card's clip is listed but never moved", (card / "d.mov").exists() and by("d.mov")["source"] == "card" and by("d.mov")["video_id"] == "v1")
+        n = len(asked); go()
+        check("b-roll: waits 10 minutes between looks", len(asked) == n)
+        for _ in range(3): clock[0] += 700; go()
+        check("b-roll: a clip is looked at once; a bad one three times, then marked", asked.count("a.mov") == 1 and asked.count("b.mov") == 3 and by("b.mov")["status"] == "failed" and (lib / "b.mov").exists(), asked)
+        (lib / "Hands at work" / "a.mov").rename(lib / "My own folder" / "a.mov"); clock[0] += 700; go()
+        check("b-roll: moved by hand in Drive: we follow, and don't move it back", by("a.mov")["clip_group"] == "My own folder" and (lib / "My own folder" / "a.mov").exists() and len(sbx.rows) == 4)
+        where.pop("card"); clock[0] += 700; go()
+        check("b-roll: a card folder that won't open isn't treated as deleted clips", not by("d.mov")["removed_at"])
+        where["card"] = card
+        (lib / "My own folder" / "a.mov").rename(pathlib.Path(d) / "a.mov"); clock[0] += 700; go(); gone = by("a.mov")["removed_at"]
+        (pathlib.Path(d) / "a.mov").rename(lib / "My own folder" / "a.mov"); clock[0] += 700; go()
+        check("b-roll: taken out of Drive it's hidden, put back it returns", bool(gone) and not by("a.mov")["removed_at"])
+        where.pop("lib"); clock[0] += 700; go()
+        check("b-roll: Drive not running: nothing is marked gone", not any(r["removed_at"] for r in sbx.rows))
+        where["lib"] = lib; (lib / "e.mov").write_text("e.mov"); broll.look_at = claude_down; clock[0] += 700; out = go()
+        check("b-roll: Claude unavailable: the clip waits, tried again in an hour", by("e.mov")["status"] == "new" and stx["broll"]["next"] == clock[0] + 3600 and "hour" in out[-1], out)
+        (lib / "Hands at work" / "e.mov").write_text("other"); broll.look_at = look; clock[0] += 3700; go()
+        check("b-roll: never writes over a file with the same name", (lib / "Hands at work" / "e.mov").read_text() == "other" and (lib / "Hands at work" / "e (2).mov").read_text() == "e.mov")
+    finally:
+        broll.look_at = real_look
 print("all passed" if not fails else f"{fails} failed")
 sys.exit(1 if fails else 0)

@@ -323,6 +323,8 @@ Fully Social OS/
       Transcripts/              — voice memo / call transcripts, one file per source
       Content Ideas             — concept-engine output, longer-form idea bank
     05 Previous Content  — footage they already had (onboarding asks for it)
+    07 B-roll Library    — the client drops B-roll in any time; the bridge tags it and
+                            files it into groups (migration 052)
 ```
 
 `brain.md` in the repo is the source of truth for Brand Voice and the Ideal
@@ -1550,6 +1552,27 @@ there when there are no videos. The guide opens with example slides
 credited on the slide). Guides render Markdown images
 (`![caption](/assets/… or https://…)`, side by side when on consecutive
 lines) and `[label](https://…)` links (`mdToHtml` in shell.js).
+
+## B-roll library (migration 052)
+
+Tait, 2026-12-28: "a library that will be stored in Google Drive, where they
+have a bunch of B-roll, and the AI can organize them into certain clips. The
+client can drop in B-roll at any time on the drive, and then me and the
+editors can see everything." Each client gets **07 B-roll Library** in their
+Drive folder (`bridge.py broll setup --client <slug>` makes it and saves the
+link in `social_drive_folder_links.broll_library`; it still has to be shared
+with the client as an Editor in Drive, only with Tait's OK). The bridge
+(`bridge/broll.py`) looks at each new clip once with Claude on Tait's Mac: a
+title, tags, a group and, over 15 seconds, the parts worth using
+(`social_broll`). A clip dropped at the top of the library is moved into its
+group's folder; a clip in someone's own folder stays. Clips filmed for a
+B-roll card are listed too and never moved. Files are never deleted, trimmed
+or renamed over. **B-roll** is a page on the operator and editor dashboards:
+every active editor sees every client's clips (Tait's call; the other client
+documents stay hidden, 021). Clients see no library page, just **Open my
+B-roll folder** on To Film (the one Drive link clients get). When editing,
+search it first: `bridge.py broll list --client <slug> --q "pouring"`.
+AI placing the clips in edits by itself comes later.
 
 ## Performance (migration 051)
 
