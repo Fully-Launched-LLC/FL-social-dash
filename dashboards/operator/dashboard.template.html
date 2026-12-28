@@ -36,6 +36,16 @@
 @media (prefers-reduced-transparency: reduce) { .pipe-card { background:#0f1d30; -webkit-backdrop-filter:none; backdrop-filter:none; } }
 @media (prefers-reduced-motion: reduce) { .pipe-card:active { transform:none; } }
 .pipe-card.dragging { opacity:.45; }
+/* Performance (Tait, 2026-12-28) */
+#perfForm h3 { margin:24px 0 8px; font-size:1rem; } #perfForm h3 label { font:inherit; color:inherit; }
+.perf-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:14px; margin-top:14px; }
+.perf-box label { display:block; font-size:0.82rem; margin-bottom:4px; } .perf-box input { width:100%; font-size:1.1rem; font-weight:600; }
+.perf-box .meta { min-height:1.3em; margin-top:4px; } .perf-wide { grid-column:span 2; } .perf-wide input { font-size:0.95rem; font-weight:400; }
+.perf-top { display:grid; grid-template-columns:18px 3fr 1fr 2fr; gap:8px; align-items:center; margin-bottom:8px; } .perf-top input { width:100%; min-width:0; }
+input.perf-bad { border-color:var(--red) !important; }
+.perf-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:12px 0 6px; }
+.perf-mail { width:100%; height:60vh; border:1px solid var(--border); border-radius:12px; background:#04101f; }
+@media (max-width:640px) { .perf-top { grid-template-columns:18px 1fr 90px; } .perf-top [data-top=link] { grid-column:2 / -1; } }
 .pipe-card .t { font-size:0.78rem; font-weight:600; line-height:1.25; color:#fff; padding-right:30px; }
 .pipe-card .tags { display:flex; gap:5px; flex-wrap:wrap; margin-top:4px; align-items:center; }
 .pipe-tag { font-size:0.64rem; color:rgba(255,255,255,.66); white-space:nowrap; }
@@ -198,6 +208,7 @@ body.navy-work .main .board-col.drop { background:rgba(255,255,255,.10); }
   <div class="nav-item" data-view="ideabank" data-label="Content Ideas">Content Ideas<span class="n" id="navBankN" hidden></span></div>
   <div class="nav-item" data-view="clients" data-label="Clients">Clients<span class="n" id="navClientsN" hidden></span></div>
   <div class="nav-item" data-view="calendar" data-label="Content Calendar">Content Calendar</div>
+  <div class="nav-item" data-view="performance" data-label="Performance">Performance</div>
   <div class="nav-item" data-view="library" data-label="Assets">Assets</div>
   <div class="nav-item" data-view="editors" data-label="Editors">Editors</div>
   <div class="nav-item" data-view="aiteam" data-label="Agent room">Agent room<span class="n" id="navAgentN" hidden></span></div>
@@ -248,6 +259,14 @@ body.navy-work .main .board-col.drop { background:rgba(255,255,255,.10); }
     <div class="page-head"><div><h1>Assets</h1></div></div>
     <div class="client-tabs" id="libTabs"></div>
     <div id="libBody"></div>
+  </section>
+
+  <section class="view" id="view-performance">
+    <div class="page-head">
+      <div><h1>Performance</h1><p>Each client's month in numbers. Only you see this page. They get it when you send the email.</p></div>
+      <div class="page-actions"><select id="perfMonth" aria-label="Month"></select></div>
+    </div>
+    <div id="perfBody"></div>
   </section>
 
   <section class="view" id="view-calendar">
@@ -3059,6 +3078,163 @@ function renderAll() {
   renderDesk(); renderPipeline(); renderCalendar(); renderIdeaDb(); renderAllClients(); renderEditors(); renderAgentRoom();
   if (document.getElementById("view-client").classList.contains("active")) renderClientPage();
   renderLibrary();
+  renderPerformance();
+}
+
+// ---------- Performance (Tait, 2026-12-28; migration 051) ----------
+// One month per client, typed in by hand (nothing is pulled in or sent on
+// its own). Every box saves when you leave it. The email is built by
+// api/send-performance.js from what's saved, so the preview is the email.
+const PERF_FIELDS = [["views", "Views"], ["likes", "Likes"], ["comments", "Comments"], ["shares", "Shares"], ["saves", "Saves"], ["new_followers", "New followers"], ["sales", "Sales ($)"]];
+let PERF = { rows: [], month: "", loaded: false, error: "" };
+let PERF_SAVING = Promise.resolve(true);
+const perfMonths = () => Array.from({ length: 13 }, (_, i) => { const d = new Date(todayISO().slice(0, 7) + "-01T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() - i); return d.toISOString().slice(0, 7); });
+const perfMonthName = (m, year) => new Date(m + "-01T12:00:00Z").toLocaleDateString("en-US", { month: "long", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" });
+const perfBefore = m => { const d = new Date(m + "-01T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); };
+const perfRow = (clientId, month) => PERF.rows.find(r => r.client_id === clientId && String(r.month).slice(0, 7) === month);
+const perfHas = (r, k) => !!r && r[k] !== null && r[k] !== undefined;
+const perfShow = (k, v) => (k === "sales" ? "$" : "") + Number(v).toLocaleString("en-US", { minimumFractionDigits: Number(v) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+// "12,400", "12.4k", "1.2M" or "$3,200" -> a number; "" -> null (not filled in); anything else -> undefined.
+function perfNumber(text, decimals) {
+  const t = String(text).replace(/[$,\s]/g, "");
+  if (!t) return null;
+  const m = t.match(/^(-?\d*\.?\d+)([km])?$/i);
+  if (!m) return undefined;
+  const n = Number(m[1]) * ({ k: 1e3, m: 1e6 }[(m[2] || "").toLowerCase()] || 1);
+  return decimals ? Math.round(n * 100) / 100 : Math.round(n);
+}
+// "up 30% from November", in words; "" when there's nothing to compare.
+function perfChange(k, row, before) {
+  if (!perfHas(row, k) || !perfHas(before, k)) return "";
+  const a = Number(row[k]), b = Number(before[k]), prev = perfMonthName(String(before.month).slice(0, 7));
+  if (a === b) return `same as ${prev}`;
+  if (b <= 0 || a < 0) return `${perfShow(k, b)} in ${prev}`;
+  const pct = Math.round(Math.abs(a - b) / b * 100);
+  return pct ? `${a > b ? "up" : "down"} ${pct}% from ${prev}` : `about the same as ${prev}`;
+}
+function perfDraft(c, row, before) {
+  const month = perfMonthName(String(row.month).slice(0, 7)), n = k => Number(row[k]).toLocaleString("en-US"), out = [];
+  const one = (k, s, p) => `${n(k)} ${Number(row[k]) === 1 ? s : p}`;
+  if (perfHas(row, "views")) { const ch = perfChange("views", row, before); out.push(`In ${month}, your videos got ${one("views", "view", "views")}${ch ? `, ${ch}` : ""}.`); }
+  const did = [["likes", "like", "likes"], ["comments", "comment", "comments"], ["shares", "share", "shares"], ["saves", "save", "saves"]].filter(([k]) => perfHas(row, k)).map(([k, s, p]) => one(k, s, p));
+  if (did.length) out.push(`${out.length ? "They" : `In ${month}, your videos`} got ${did.length > 1 ? did.slice(0, -1).join(", ") + " and " + did[did.length - 1] : did[0]}.`);
+  if (perfHas(row, "new_followers") && Number(row.new_followers) > 0) out.push(`You gained ${one("new_followers", "new follower", "new followers")}.`);
+  if (perfHas(row, "sales")) out.push(`Sales for the month were ${perfShow("sales", row.sales)}${row.sales_note ? ` (${row.sales_note})` : ""}.`);
+  const top = (row.top_videos || []).find(v => v.title);
+  if (top) out.push(`Your top video was "${top.title}"${top.views != null ? ` with ${Number(top.views).toLocaleString("en-US")} views` : ""}.`);
+  return out.join(" ");
+}
+async function loadPerformance() {
+  const { data, error } = await sbClient.from("social_performance").select("*").order("month");
+  PERF.rows = data || []; PERF.loaded = true;
+  PERF.error = error ? error.message : "";
+  renderPerformance();
+}
+function renderPerformance() {
+  const body = document.getElementById("perfBody"), sel = document.getElementById("perfMonth");
+  // The last full month, until the last week of this one.
+  if (!PERF.month) PERF.month = perfMonths()[Number(todayISO().slice(8)) >= 24 ? 0 : 1];
+  sel.innerHTML = perfMonths().map(m => `<option value="${m}"${m === PERF.month ? " selected" : ""}>${perfMonthName(m, true)}</option>`).join("");
+  sel.onchange = () => { PERF.month = sel.value; renderPerformance(); };
+  if (!PERF.loaded) { body.innerHTML = '<div class="empty">Loading…</div>'; return; }
+  if (PERF.error) { body.innerHTML = `<div class="card"><b>Performance isn't switched on yet</b><div class="meta">Run migration 051 in Supabase, then refresh. (${escapeHtml(PERF.error)})</div></div>`; return; }
+  const c = CLIENT_BY_ID[globalClientFilter];
+  if (!c) {
+    body.innerHTML = `<div class="card">${CLIENTS.map(x => { const r = perfRow(x.id, PERF.month);
+      return `<div class="row"><div class="left"><b>${escapeHtml(x.name)}</b><div class="meta">${r && PERF_FIELDS.some(([k]) => perfHas(r, k))
+        ? escapeHtml(PERF_FIELDS.filter(([k]) => perfHas(r, k)).map(([k, l]) => `${k === "sales" ? "Sales" : l} ${perfShow(k, r[k])}`).join(" · ")) : "Not filled in yet"}${r && r.email_sent_at ? " · ✓ Emailed" : ""}</div></div>
+        <button data-perf-client="${x.id}">Open</button></div>`; }).join("") || '<div class="empty">No clients yet.</div>'}</div>`;
+    body.querySelectorAll("[data-perf-client]").forEach(b => b.onclick = () => { globalClientFilter = b.dataset.perfClient; renderAll(); });
+    return;
+  }
+  // A refresh of the page's data mustn't wipe what's being typed.
+  const form = document.getElementById("perfForm");
+  if (form && form.dataset.for === c.id + PERF.month && form.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+  const month = PERF.month, r = perfRow(c.id, month) || { top_videos: [] }, before = perfRow(c.id, perfBefore(month));
+  const top = [0, 1, 2].map(i => (r.top_videos || [])[i] || {});
+  const titles = [...new Set(VIDEOS.filter(x => x.client.id === c.id && ["ready_to_post", "posted"].includes(x.video.status)).map(x => x.video.title).filter(Boolean))];
+  body.innerHTML = `
+    <div class="card" id="perfForm" data-for="${c.id + month}"><h2>${escapeHtml(c.name)}, ${perfMonthName(month, true)}</h2>
+      <p class="meta">Type what you have. Leave a box empty to keep it out of the email. 12.4k works too.</p>
+      <div class="perf-grid">${PERF_FIELDS.map(([k, l]) => `<div class="perf-box"><label for="pf_${k}">${l}</label>
+        <input type="text" inputmode="decimal" autocomplete="off" id="pf_${k}" data-pf="${k}" value="${perfHas(r, k) ? escapeHtml(Number(r[k]).toLocaleString("en-US", { maximumFractionDigits: 2 })) : ""}">
+        <div class="meta" data-change="${k}">${escapeHtml(perfChange(k, r, before))}</div></div>`).join("")}
+        <div class="perf-box perf-wide"><label for="pf_sales_note">What were the sales? (optional)</label><input type="text" id="pf_sales_note" autocomplete="off" placeholder="12 new jobs" value="${escapeHtml(r.sales_note || "")}"></div></div>
+      <h3>Top 3 videos</h3>
+      <datalist id="perfTitles">${titles.map(t => `<option value="${escapeHtml(t)}">`).join("")}</datalist>
+      ${top.map((v, i) => `<div class="perf-top"><span>${i + 1}</span>
+        <input type="text" data-top="title" data-i="${i}" list="perfTitles" autocomplete="off" aria-label="Video ${i + 1} title" placeholder="Video title" value="${escapeHtml(v.title || "")}">
+        <input type="text" data-top="views" data-i="${i}" inputmode="decimal" autocomplete="off" aria-label="Video ${i + 1} views" placeholder="Views" value="${v.views != null ? escapeHtml(Number(v.views).toLocaleString("en-US")) : ""}">
+        <input type="text" inputmode="url" data-top="link" data-i="${i}" autocomplete="off" aria-label="Video ${i + 1} link" placeholder="Link (optional)" value="${escapeHtml(v.link || "")}"></div>`).join("")}
+      <h3><label for="perfSummary">Summary for the email</label></h3>
+      <textarea id="perfSummary" rows="5" style="width:100%" placeholder="Write it yourself, or click Write it for me.">${escapeHtml(r.summary || "")}</textarea>
+      <div class="perf-actions"><button id="perfDraft">Write it for me</button><button class="primary" id="perfPreview">Preview the email</button>
+        <span class="meta" id="perfMsg" role="status"></span></div>
+      <div class="meta" id="perfSent">${r.email_sent_at ? `✓ Emailed to ${escapeHtml(r.email_sent_to || "the client")} on ${escapeHtml(niceDate(String(r.email_sent_at).slice(0, 10)))}` : ""}</div>
+    </div>`;
+  const $ = s => body.querySelector(s), msg = t => { const m = $("#perfMsg"); if (m) m.textContent = t; };
+  // Read the boxes now (the page may move on to another client), save in turn.
+  const save = () => {
+    let bad = "";
+    const num = (input, name, decimals, min) => { const n = perfNumber(input.value, decimals), wrong = n === undefined || (n !== null && n < min);
+      input.classList.toggle("perf-bad", wrong); if (wrong) bad = bad || name; return wrong ? null : n; };
+    const row = { client_id: c.id, month: month + "-01", sales_note: $("#pf_sales_note").value.trim() || null, summary: $("#perfSummary").value.trim() || null, updated_at: new Date().toISOString() };
+    PERF_FIELDS.forEach(([k, l]) => { row[k] = num($("#pf_" + k), l, k === "sales", k === "new_followers" ? -Infinity : 0); });
+    row.top_videos = [0, 1, 2].map(i => { const f = k => $(`[data-top="${k}"][data-i="${i}"]`), link = f("link").value.trim();
+      const badLink = !!link && !/^https?:\/\//i.test(link); f("link").classList.toggle("perf-bad", badLink); if (badLink) bad = bad || `the link for video ${i + 1} (it starts with https://)`;
+      return { title: f("title").value.trim(), views: num(f("views"), `Video ${i + 1} views`, false, 0), link }; }).filter(v => v.title || v.views != null || v.link);
+    if (bad) { msg(`Check ${bad}. Not saved yet.`); return Promise.resolve(false); }
+    msg("Saving…");
+    return PERF_SAVING = PERF_SAVING.then(async () => {
+      const old = perfRow(c.id, month);
+      const q = old ? sbClient.from("social_performance").update(row).eq("id", old.id) : sbClient.from("social_performance").insert(row);
+      const { data, error } = await q.select("*").maybeSingle();
+      if (error) { msg("Didn't save: " + error.message); return false; }
+      PERF.rows = PERF.rows.filter(x => x.id !== data.id).concat(data);
+      PERF_FIELDS.forEach(([k]) => { const el = $(`[data-change="${k}"]`); if (el) el.textContent = perfChange(k, data, before); });
+      msg("Saved");
+      return true;
+    }).catch(e => { msg("Didn't save: " + (e.message || e)); return false; });
+  };
+  body.querySelectorAll("#perfForm input, #perfForm textarea").forEach(i => i.onchange = save);
+  $("#perfDraft").onclick = async () => {
+    if (!await save()) return;
+    const text = perfDraft(c, perfRow(c.id, month), before), box = $("#perfSummary");
+    if (!text) { msg("Fill in some numbers first."); return; }
+    if (box.value.trim() && box.value.trim() !== text && !await confirmDialog({ title: "Replace your summary?", body: "This writes a new one from the numbers.", ok: "Replace it" })) return;
+    box.value = text; await save();
+  };
+  $("#perfPreview").onclick = async () => { if (await save()) openPerfEmail(c, month); };
+}
+async function perfApi(clientId, month, mode) {
+  try {
+    const { data } = await sbClient.auth.getSession();
+    const res = await fetch("/api/send-performance", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + ((data && data.session && data.session.access_token) || "") }, body: JSON.stringify({ clientId, month, mode }) });
+    const out = await res.json().catch(() => ({ error: "No response from the email service." }));
+    return res.ok || out.error ? out : { error: "The email service answered " + res.status + "." };
+  } catch (e) { return { error: "Couldn't reach the email service: " + (e.message || e) }; }
+}
+async function openPerfEmail(c, month) {
+  const out = await perfApi(c.id, month, "preview"), r = perfRow(c.id, month) || {};
+  if (out.error) { openModal(`<h2>Can't show the email yet</h2><p>${escapeHtml(out.error)}</p><div class="modal-actions"><button onclick="closeVideoModal()">Close</button></div>`); return; }
+  const box = openModal(`<h2>${escapeHtml(out.subject)}</h2>
+    <div class="modal-meta">${out.to ? `To ${escapeHtml(out.to)}` : `${escapeHtml(c.name)} has no contact email, so it can't be sent to them.`}${r.email_sent_at ? ` · Already sent ${escapeHtml(niceDate(String(r.email_sent_at).slice(0, 10)))}` : ""}</div>
+    <iframe class="perf-mail" title="The email" sandbox></iframe>
+    <div class="modal-actions"><button class="primary" id="pmSend"${out.to ? "" : " disabled"}>Send to ${escapeHtml(c.name)}</button><button id="pmTest">Send me a test</button><button onclick="closeVideoModal()">Close</button></div>
+    <div class="meta" id="pmMsg" role="status"></div>`);
+  box.querySelector("iframe").srcdoc = out.html;
+  const go = async (mode, btn) => {
+    const m = box.querySelector("#pmMsg"), btns = [box.querySelector("#pmSend"), box.querySelector("#pmTest")];
+    btns.forEach(b => b.disabled = true); m.textContent = "Sending…";
+    const s = await perfApi(c.id, month, mode);
+    if (mode === "send" && s.sent) { m.textContent = `✓ Sent to ${s.email}.${s.warning ? " " + s.warning : ""}`; await loadPerformance(); return; }   // stays off: no double send
+    m.textContent = s.sent ? `✓ Test sent to ${s.email}.${s.warning ? " " + s.warning : ""}` : s.error || "It didn't send.";
+    btns[1].disabled = false; btns[0].disabled = !out.to;
+  };
+  box.querySelector("#pmTest").onclick = () => go("test");
+  box.querySelector("#pmSend").onclick = async () => {
+    if (await confirmDialog({ title: r.email_sent_at ? "Send it again?" : `Send this to ${c.name}?`, body: `It goes to ${out.to} right away.`, ok: "Send it" })) go("send");
+  };
 }
 
 // Only a social_operators login gets past the gate — never an editor or
@@ -3081,7 +3257,7 @@ async function resolveOperatorAccess(sb, user) {
 
 initAuthGate({
   resolveAccess: resolveOperatorAccess,
-  onReady: async (user, access) => { ME = access.roleRow; initRouter("desk"); await loadLiveData(); },
+  onReady: async (user, access) => { ME = access.roleRow; initRouter("desk"); await loadLiveData(); await loadPerformance(); },
 });
 </script>
 </body>

@@ -164,6 +164,39 @@ function filmReminderEmail({ contactName, videos, portal, slug, kind = "week", m
   return { subject, html, text };
 }
 
+// The monthly performance email (Tait, 2026-12-28): the summary he wrote,
+// each number he filled in with last month's beside it, sales, and the top
+// three videos. Empty numbers are left out.
+const PERF_NUMBERS = [["views", "Views"], ["likes", "Likes"], ["comments", "Comments"], ["shares", "Shares"], ["saves", "Saves"], ["new_followers", "New followers"], ["sales", "Sales"]];
+function performanceEmail({ contactName, clientName, row, previous, portal }) {
+  const first = firstName(contactName);
+  const hi = first ? `Hi ${first},` : "Hi there,";
+  const name = d => new Date(String(d).slice(0, 10) + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
+  const has = (r, k) => !!r && r[k] !== null && r[k] !== undefined && r[k] !== "";
+  const show = (k, v) => k === "sales" ? "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: Number(v) % 1 ? 2 : 0, maximumFractionDigits: 2 }) : Number(v).toLocaleString("en-US");
+  const numbers = PERF_NUMBERS.filter(([k]) => has(row, k)).map(([k, label]) => ({ label, value: show(k, row[k]),
+    note: k === "sales" ? row.sales_note || "" : "", before: has(previous, k) ? `${show(k, previous[k])} in ${name(previous.month)}` : "" }));
+  const top = (Array.isArray(row.top_videos) ? row.top_videos : []).filter(v => v && v.title).slice(0, 3);
+  const summary = String(row.summary || "").trim();
+  const subject = `${clientName}: your ${name(row.month)} results`;
+  const safe = u => /^https?:\/\//i.test(u || "") ? u : "";
+  const views = v => has(v, "views") ? `${Number(v.views).toLocaleString("en-US")} views` : "";
+  const head = label => `<tr><td style="padding:20px 32px 6px;font:700 16px/1.4 Helvetica,Arial,sans-serif;color:#dcc7a1">${label}</td></tr>`;
+  const dim = "color:rgba(255,255,255,.65);font-size:13px";
+  const html = frame({ portal, title: `Your ${name(row.month)} results`, rows: `
+        <tr><td style="padding:10px 32px 6px;${BODY};font-size:16px">${esc(hi)}${summary ? `<br><br>${esc(summary).replace(/\r?\n/g, "<br>")}` : ""}</td></tr>
+        ${numbers.length ? head("The numbers") + `<tr><td style="padding:0 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${numbers.map(n => `
+          <tr><td style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,.12);${BODY}">${esc(n.label)}${n.note ? `<br><span style="${dim}">${esc(n.note)}</span>` : ""}</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,.12);${BODY}"><b style="font-size:18px">${esc(n.value)}</b>${n.before ? `<br><span style="${dim}">${esc(n.before)}</span>` : ""}</td></tr>`).join("")}</table></td></tr>` : ""}
+        ${top.length ? head(top.length === 1 ? "Your top video" : `Your top ${top.length} videos`) + top.map((v, i) => `<tr><td style="padding:4px 32px;${BODY}">${i + 1}. ${safe(v.link) ? `<a href="${esc(v.link)}" style="color:#ffffff">${esc(v.title)}</a>` : esc(v.title)}${views(v) ? ` <span style="${dim}">${esc(views(v))}</span>` : ""}</td></tr>`).join("") : ""}
+        <tr><td style="padding:20px 32px 24px;${SMALL}">Questions? Just reply to this email.</td></tr>` });
+  const text = [hi, summary,
+    numbers.length && "The numbers\n" + numbers.map(n => `- ${n.label}: ${n.value}${n.note ? ` (${n.note})` : ""}${n.before ? `, ${n.before}` : ""}`).join("\n"),
+    top.length && "Top videos\n" + top.map((v, i) => `${i + 1}. ${v.title}${views(v) ? ` (${views(v)})` : ""}${safe(v.link) ? ` ${v.link}` : ""}`).join("\n"),
+    "Questions? Just reply to this email."].filter(Boolean).join("\n\n");
+  return { subject, html, text, empty: !numbers.length && !top.length };
+}
+
 // Send one email through Resend, from EMAIL_FROM (or the default). If
 // EMAIL_FROM is on a domain Resend hasn't verified (e.g. a typo), try once
 // more from the default sender and say so.
@@ -186,4 +219,4 @@ async function sendEmail({ to, subject, html, text, from: fromOverride }) {
   return mail.ok ? { ok: true, ...(warning ? { warning } : {}) } : { ok: false, message: m.message || String(mail.status) };
 }
 
-module.exports = { inviteEmail, editorInviteEmail, resetPasswordEmail, reviewReadyEmail, filmReminderEmail, sendEmail, DEFAULT_FROM };
+module.exports = { inviteEmail, editorInviteEmail, resetPasswordEmail, reviewReadyEmail, filmReminderEmail, performanceEmail, sendEmail, DEFAULT_FROM };
