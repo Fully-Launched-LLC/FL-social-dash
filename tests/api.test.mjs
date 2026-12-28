@@ -123,12 +123,12 @@ const docs = {
   yourVoice: "# NewCo: Your Voice\n## Pillars (3) [To confirm]\n### Trust — at home\n\"the evenings belong to the family again\"",
 };
 setEnv({ ANTHROPIC_API_KEY: "sk-a" });
-calls = world({ ...base, onboarding: { client_id: C1, brand: { fonts: "Inter" }, answers: { best: "Busy parents" } }, ...docs });
+calls = world({ ...base, onboarding: { client_id: C1, brand: { fonts: "Inter", anything_else: "Never post our kids" }, answers: { best: "Busy parents" } }, ...docs });
 r = await call(build, "clTok", { clientId: C1, transcript: TRANSCRIPT });
 chk("build: a client can't → 403 (team only)", r.status === 403);
 r = await call(build, "opTok", { clientId: C1, transcript: "too short" });
 chk("build: too-short transcript → 400", r.status === 400 && /too short/.test(r.body.error));
-calls = world({ ...base, onboarding: { client_id: C1, brand: { fonts: "Inter" }, answers: { best: "Busy parents" } }, ...docs });
+calls = world({ ...base, onboarding: { client_id: C1, brand: { fonts: "Inter", anything_else: "Never post our kids" }, answers: { best: "Busy parents" } }, ...docs });
 r = await call(build, "opTok", { clientId: C1, transcript: TRANSCRIPT });
 chk("build: pasted transcript → built", r.status === 200 && r.body.ok === true, r.body);
 chk("build: no transcription service is called", !calls.some(c => c.url.startsWith("https://api.openai.com")));
@@ -137,7 +137,7 @@ chk("build: the transcript is saved", savedT && JSON.parse(savedT.body).transcri
 const prompts = calls.filter(c => c.url.startsWith("https://api.anthropic.com")).map(c => JSON.parse(c.body));
 chk("build: Claude builds both documents from the transcript", prompts.length === 2 && prompts.every(p => p.messages[0].content.includes(TRANSCRIPT.slice(0, 60)) && /Never invent/.test(p.messages[0].content)));
 chk("build: Customer Data uses Tait's prompt word for word", prompts.some(p => p.messages[0].content.startsWith("You are my voice-of-customer analyst. I am pasting in transcripts from real calls with my customers.")));
-chk("build: form notes and brand are context, never quotes", prompts.every(p => p.messages[0].content.includes("Busy parents") && /never as recording quotes/.test(p.messages[0].content)));
+chk("build: form notes and brand are context, never quotes", prompts.every(p => p.messages[0].content.includes("Busy parents") && p.messages[0].content.includes("Never post our kids") && /never as recording quotes/.test(p.messages[0].content)));
 const saved = calls.filter(c => c.url.includes("social_client_generated_docs")).map(c => JSON.parse(c.body));
 const cd = saved.find(d => d.kind === "customer_data"), yv = saved.find(d => d.kind === "your_voice");
 chk("build: both documents saved", cd && yv && cd.title === "NewCo: Customer Data" && yv.title === "NewCo: Your Voice");

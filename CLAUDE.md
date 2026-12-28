@@ -792,7 +792,10 @@ they can stop and come back:
    stored at `<client_id>/brand/…` and in `brand.uploads`, no kind; files
    from the earlier one-spot-per-kind version keep their `kind` and still
    show), and Instagram / Facebook / TikTok
-   links (`brand.socials`); **Continue** once anything is added, or "I don't
+   links (`brand.socials`), then **Anything else we should know?** (Tait,
+   2026-12-28: an optional text box, `brand.anything_else`; personal brands
+   get it at the bottom of Your voice; shown on the operator's Onboarding
+   panel and used when their documents are built); **Continue** once anything is added, or "I don't
    have any of these" → **The questions** (a gold note box on top: "Start
    with the voice memo below: tap Record, then scroll through the questions
    and answer them", talk like you'd explain it to a friend, you don't need

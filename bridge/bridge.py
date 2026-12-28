@@ -432,7 +432,7 @@ def ask_for_documents(sb, c):
     slug = c["slug"]
     desc = f"""**{c['name']}** sent interview answers. Build their documents (Unify the System stage 2). Client words in, no invention: AI organizes, it never makes things up about the client.
 
-1. Read everything: `{bridge_cmd()} transcript get --client {slug}` and `{bridge_cmd()} client get --client {slug}` (brand answers, uploaded brand files, their website).
+1. Read everything: `{bridge_cmd()} transcript get --client {slug}` and `{bridge_cmd()} client get --client {slug}` (brand answers, uploaded brand files, their website, and `brand.anything_else`: what they typed under "Anything else we should know?", such as events, sales and things they never want posted. Use it in the documents as a written note, never as a recording quote).
 2. Build each document from your skills, and save each one to Tait's desk:
    - **Brand guidelines**: `brand-guidelines-doc` skill -> `--kind brand_guidelines` (the client sees this one once Tait approves it)
    - **ICP / Customer data**: `customer-data-doc` skill -> `--kind icp`

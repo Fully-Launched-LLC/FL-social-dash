@@ -112,10 +112,14 @@ $("#liUrl").value = "https://www.linkedin.com/in/elias"; $("#liUrl").dispatchEve
 chk("the box with their LinkedIn lets them move on", !nextBtn().disabled);
 $("#liOk").checked = false; $("#liOk").dispatchEvent(new w.w.Event("change"));
 w.w.eval(`handleFiles("brand", [{ file: new File(["post"], "post.txt", { type: "text/plain" }), rel: "post.txt" }], () => render())`); await settle();
+chk("personal brands get the anything-else box too", !!$("#anythingElse"));
+$("#anythingElse").value = "I speak at a conference in March"; $("#anythingElse").dispatchEvent(new w.w.Event("input"));
+w.w.eval("render()");
 chk("three documents let them move on", !nextBtn().disabled && /3 documents uploaded/.test($("#stepBody").textContent));
 nextBtn().click(); await settle();
 let ob = await obRow();
 chk("Your voice is saved: documents and LinkedIn", ob.brand.voice === true && ob.brand.done === true && ob.brand.uploads.length === 3 && ob.brand.linkedin_url === "https://www.linkedin.com/in/elias" && cur() === "style", ob.brand);
+chk("…and the anything-else note, kept across a redraw", ob.brand.anything_else === "I speak at a conference in March", ob.brand);
 // Your style: accounts or reels they like, or "build my style for me".
 chk("Your style asks for an account or example reels", /Drop an account or a few example reels that match the style you want for your personal brand/.test($("#stepBody").textContent) && !!$("#styleLinks"));
 chk("…with Build my style for me and skip", $("#stepBody [data-none]").textContent === "Build my style for me and skip");
