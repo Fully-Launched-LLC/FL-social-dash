@@ -118,7 +118,7 @@ const clientFilmed = idx.filter(i => !V.switchToUs.includes(i));
 // ── 2. Client (films their own) ──
 let cl = track(await CL());
 const shownNav = p => $$(p, ".nav-item").filter(n => n.style.display !== "none").map(n => n.dataset.label || n.textContent.trim());
-chk("client nav: the five tabs (no Documents, no Moodboard, no Drive, no footage folder)", shownNav(cl).join("|") === "To Film|To Review|Ready to Post|Ideas|Content Calendar", shownNav(cl));
+chk("client nav: the five tabs (no Documents, no Moodboard, no Drive, no footage folder)", shownNav(cl).join("|") === "To Film|To Review|Ready to Post|Submit Ideas|Content Calendar", shownNav(cl));
 chk("no footage folder card", !$(cl, "#footageCard") && !$(cl, "#footageCardLink"));
 chk("no next-step box", !$(cl, "#nextStep"), tabsText(cl));
 chk("it opens on To Film", activeView(cl) === "film" && $(cl, '[data-panel="film"]').style.display !== "none");
@@ -126,7 +126,7 @@ chk("client can't edit anything on a card", !$$(cl, "#view-film button, #view-re
 chk(`To film shows only the videos the client films (${clientFilmed.length})`, tabCount(cl, "film") === clientFilmed.length, tabsText(cl));
 chk(`we-film ideas sit under To review (${V.switchToUs.length})`, tabCount(cl, "review") === V.switchToUs.length, tabsText(cl));
 const c0 = portalCard(cl, "#listToFilm", title(0));
-chk("to-film card: film-by, hook, script, outline, how to film", c0 && ["Film by " + nice(day(-10)), "Hook 1", "Talking points 1", "- Point A1\n- Point B1", "Film it like this: 1"].every(t => c0.textContent.includes(t)), c0 && c0.textContent);
+chk("to-film card: film-by, hook, script, how to film, no outline (2026-12-28)", c0 && ["Film by " + nice(day(-10)), "Hook 1", "Talking points 1", "Film it like this: 1"].every(t => c0.textContent.includes(t)) && !c0.textContent.includes("- Point A1"), c0 && c0.textContent);
 chk("to-film card: Upload footage on the card + Video has been filmed / Approve / Request changes (030)", c0 && !!c0.querySelector("[data-upload]")
   && Array.from(c0.querySelectorAll(".actions button")).map(b => b.textContent).join("|") === "Video has been filmed|Approve|Request changes", c0 && Array.from(c0.querySelectorAll(".actions button")).map(b => b.textContent));
 chk("client never sees editing instructions", !cl.d.body.textContent.includes("Cut it like this"));
@@ -327,7 +327,7 @@ chk("premium ideas default to we film", (await count("client_id=$1 and filmed_by
 let prem = track(await PREMP());
 chk("premium: To film (0), To review (3), opens on To review, no footage folder link", tabCount(prem, "film") === 0 && tabCount(prem, "review") === 3 && activeView(prem) === "review" && !$(prem, "#footageCardLink"), tabsText(prem));
 const pc = portalCard(prem, "#listReview", "Prem 1");
-chk("premium idea card: hook, script, outline, how we'll make it — no upload", pc && ["Prem hook 1", "Prem script 1", "- Prem point 1", "How we'll make itWe film it 1"].every(t => pc.textContent.includes(t)) && !pc.textContent.includes("How to film it") && !pc.querySelector("a[href*='footage']"), pc && pc.textContent);
+chk("premium idea card: hook, script, how we'll make it, no outline, no upload", pc && ["Prem hook 1", "Prem script 1", "How we'll make itWe film it 1"].every(t => pc.textContent.includes(t)) && !pc.textContent.includes("- Prem point 1") && !pc.textContent.includes("How to film it") && !pc.querySelector("a[href*='footage']"), pc && pc.textContent);
 await click(btn(pc, "Approve"), "premium approve 1"); await dismissThanks(prem, "film it with you");
 await click(btn(portalCard(prem, "#listReview", "Prem 2"), "Approve"), "premium approve 2"); await dismissThanks(prem, "approve before it posts");
 await sendNote(prem, portalCard(prem, "#listReview", "Prem 3"), "Request changes", "Different angle");

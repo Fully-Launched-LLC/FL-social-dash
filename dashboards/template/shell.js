@@ -579,6 +579,30 @@ function brollShots(video) {
   return list.map(x => String(x == null ? "" : typeof x === "object" ? x.text || x.shot || "" : x).replace(/^\s*\d+[.)]\s*/, "").trim()).filter(Boolean);
 }
 
+// Hooks (Tait, 2026-12-28): a card shows only its best hook, the one in
+// `hook` (the client can switch it to another in hookOptions, 050).
+function cardHooks(video) {
+  return [...new Set((video.hookOptions || []).concat(video.hook || []).filter(h => h && String(h).trim()))];
+}
+const bestHook = video => video.hook || cardHooks(video)[0] || "";
+// They asked for a new hook and the card hasn't had one since.
+function hookRequest(video) {
+  const r = ((video && video.editorBrief) || {}).hookRequest;
+  return r && cardHooks(video).every(h => (r.seen || []).includes(h)) ? r : null;
+}
+// The script without its opening hook (the hook is shown above it in bold,
+// and may be a different one than the script was written with).
+function scriptAfterHook(video) {
+  const body = String(video.body || "").trim(), gap = "[^\\p{L}\\p{N}]+";
+  for (const h of cardHooks(video).sort((a, b) => b.length - a.length)) {
+    const words = String(h).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    if (!words.length) continue;
+    const m = body.match(new RegExp("^[^\\p{L}\\p{N}]*(?:hook" + gap + ")?" + words.join(gap) + "(?![\\p{L}\\p{N}])[\\s.,!?:;…\"'”’)*-]*", "iu"));
+    if (m) return body.slice(m[0].length).trim();
+  }
+  return body;
+}
+
 // A video's category (its industry), from the start of its title:
 // "AI Systems · A2 · The 8 PM invoice problem" → "AI Systems". Only a
 // title shaped "<Category> · <ID like A2> · <title>" has one, so other

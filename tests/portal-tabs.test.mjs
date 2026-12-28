@@ -43,7 +43,7 @@ const $ = s => p.d.querySelector(s), $$ = s => [...p.d.querySelectorAll(s)];
 const navs = () => $$(".nav-item").filter(n => n.style.display !== "none").map(n => n.textContent.trim().replace(/\s+/g, " "));
 
 // ── The sidebar ──
-chk("five tabs with counts: To Film, To Review, Ready to Post, Ideas, Content Calendar", navs().join("|") === "To Film6|To Review1|Ready to Post1|Ideas1|Content Calendar1", navs());
+chk("five tabs with counts: To Film, To Review, Ready to Post, Ideas, Content Calendar", navs().join("|") === "To Film6|To Review1|Ready to Post1|Submit Ideas1|Content Calendar1", navs());
 chk("no To Do, no Moodboard, no Documents for a client", !$('.nav-item[data-view="videos"]') && !$('.nav-item[data-view="moodboard"]') && !$("#view-moodboard") && $("#docsNav").style.display === "none");
 chk("counts that need them are lit; Ideas and Calendar aren't", $("#navFilmN").classList.contains("has") && $("#navReviewN").classList.contains("has") && !$("#navCalN").classList.contains("has") && !$("#navIdeasN").classList.contains("has"));
 chk("it opens on To Film (something to film)", $(".view.active").id === "view-film" && $('.nav-item.active').dataset.view === "film");
@@ -159,7 +159,7 @@ chk("…Ideas count 3", $("#navIdeasN").textContent === "3");
 // ── An empty client: opens on To Film, zeros everywhere ──
 const e = await openPage("clients/portal.html", CL2, "https://fl.test/clients/new-co");
 const enav = [...e.d.querySelectorAll(".nav-item")].filter(n => n.style.display !== "none").map(n => n.textContent.trim().replace(/\s+/g, " "));
-chk("nothing waiting: every count is 0, opens on To Film with a plain empty line", enav.join("|") === "To Film0|To Review0|Ready to Post0|Ideas0|Content Calendar0" && e.d.querySelector(".view.active").id === "view-film" && /Nothing to film right now/.test(e.d.getElementById("listToFilm").textContent), enav);
+chk("nothing waiting: every count is 0, opens on To Film with a plain empty line", enav.join("|") === "To Film0|To Review0|Ready to Post0|Submit Ideas0|Content Calendar0" && e.d.querySelector(".view.active").id === "view-film" && /Nothing to film right now/.test(e.d.getElementById("listToFilm").textContent), enav);
 await db.exec(`insert into social_videos (client_id,title,status,filmed_by,concept_approved_at,post_date) values ('${EMPTY}','To check','client_review','client',now(),'${plus(9)}')`);
 const r = await openPage("clients/portal.html", CL2, "https://fl.test/clients/new-co");
 chk("only a review waiting: opens on To Review", r.d.querySelector(".view.active").id === "view-review" && r.d.getElementById("navReviewN").textContent === "1");

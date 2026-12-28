@@ -2683,6 +2683,8 @@ function pipeAge(iso) {
   const d = Math.floor((Date.now() - new Date(iso)) / 86400000);
   return `<span class="pipe-tag age${d > 7 ? " old" : ""}">${d < 1 ? "just now" : d + "d"}</span>`;
 }
+// The client asked for a new hook on a card they haven't filmed yet (050).
+const wantsHook = v => ["concept_pending", "to_film", "filmed"].includes(v.status) ? hookRequest(v) : null;
 function pipeCardHtml(it) {
   const tags = [pipeAge(it.at)];
   if (it.date) tags.push(`<span class="pipe-tag${it.col !== "posted" && it.date < todayISO() ? " late" : ""}">📅 ${escapeHtml(niceDate(it.date))}</span>`);
@@ -2695,6 +2697,7 @@ function pipeCardHtml(it) {
   if (it.kind === "video" && ["editing", "review"].includes(it.col)) tags.push(`<span class="pipe-tag">🎞 Footage</span>`);
   if ((it.kind === "video" && it.status === "ready_to_post" && CLIENT_APPROVED[it.id]) || (it.kind === "carousel" && it.status === "approved"))
     tags.push(`<span class="pipe-tag ok">✓ Approved</span>`);
+  if (it.kind === "video" && wantsHook(it.x.video)) tags.push(`<span class="pipe-tag late">Wants a new hook</span>`);
   const i = PIPE_KEYS.indexOf(it.col);
   return `<div class="pipe-card" draggable="true" data-kind="${it.kind}" data-id="${escapeHtml(it.id)}" tabindex="0">
     <div class="mv">${i > 0 ? `<button data-mv="${PIPE_KEYS[i - 1]}" title="Move to ${escapeHtml(PIPE_COLS[i - 1].label)}" aria-label="Move to ${escapeHtml(PIPE_COLS[i - 1].label)}">‹</button>` : ""}${i < PIPE_KEYS.length - 1 ? `<button data-mv="${PIPE_KEYS[i + 1]}" title="Move to ${escapeHtml(PIPE_COLS[i + 1].label)}" aria-label="Move to ${escapeHtml(PIPE_COLS[i + 1].label)}">›</button>` : ""}</div>
@@ -2797,12 +2800,26 @@ function openPipeCard(kind, id) {
   const where = [x.client.name, (PIPE_COLS.find(c => c.key === col) || {}).label, PIPE_SUBLABEL[v.status], v.postDate && "Posts " + niceDate(v.postDate)].filter(Boolean).join(" · ");
   const box = openModal(`<div class="pipe-full"><h2>${escapeHtml(v.title || "(untitled)")}</h2>
     <div class="modal-meta">${escapeHtml(where)}</div>
+    ${wantsHook(v) ? sec("They want a new hook", `${txt(wantsHook(v).note ? `"${wantsHook(v).note}"` : "They didn't say what they'd like instead.")}
+      <input type="text" id="pcHook" placeholder="Write the new hook" aria-label="The new hook" style="width:100%;margin:8px 0"><button class="primary" id="pcHookSave">Save the new hook</button> <span class="meta" id="pcHookMsg"></span>`) : ""}
     ${isLinkedInPost(v) ? sec("The idea", txt(v.concept)) + sec("Hooks", list(hooks)) + sec("The post", txt(v.caption))
       : sec("Hooks", list(hooks)) + sec("Outline", txt(v.outline)) + sec("Script", txt(v.body))}
     ${raw ? sec("Raw footage", `<a class="btn" href="${escapeHtml(raw.url)}" target="_blank" rel="noopener">Open the raw footage ↗</a>`) : ""}
     ${finished ? sec("Finished video", `<button class="primary" id="pcWatch">${v.status === "in_review" ? "Review the video" : "Watch the finished video"}</button>`) : ""}
     ${finished && v.caption ? sec("Caption", txt(v.caption)) : ""}
     <div class="modal-actions"><button onclick="closeVideoModal()">Close</button><button id="pcFull">Open full card</button></div></div>`);
+  const hs = box.querySelector("#pcHookSave");
+  if (hs) hs.onclick = async () => {
+    const hook = box.querySelector("#pcHook").value.trim(), msg = box.querySelector("#pcHookMsg");
+    if (!hook) { box.querySelector("#pcHook").focus(); return; }
+    hs.disabled = true;
+    // First in the list and the card's hook, so it's the one they see.
+    const { error } = await sbClient.from("social_videos").update({ hook, hook_options: [hook].concat(cardHooks(v).filter(h => h !== hook)) }).eq("id", id);
+    if (error) { hs.disabled = false; msg.textContent = "Didn't save: " + error.message; return; }
+    closeVideoModal();
+    await loadLiveData();
+    renderPipeline();
+  };
   const w = box.querySelector("#pcWatch");
   if (w) w.onclick = () => { closeVideoModal(); v.status === "in_review" ? operatorReview(id) : watchFinished(id); };
   box.querySelector("#pcFull").onclick = () => { closeVideoModal(); openOperatorVideoModal(id); };
