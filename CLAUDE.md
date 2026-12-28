@@ -747,6 +747,12 @@ Finished videos to approve).
 
 ## Client onboarding (`/welcome`)
 
+**Custom questions (Tait, 2026-12-28; Paperclip is retired):** Tait tells
+Claude "write questions for <client>" with their website and what he knows;
+Claude writes them (`voice-memo-questions`), Tait checks them, then they go
+on the dashboard before the invite is sent. The Paperclip steps below are
+history.
+
 **With the AI team** (Unify Phase 3, Tait 2026-10-21; migration 027 and
 `bridge/`): the bridge on Tait's Mac (`bridge/start.sh` runs Paperclip and
 `bridge/bridge.py watch`) checks every 2 minutes. A new client (created
@@ -796,13 +802,15 @@ they can stop and come back:
    2026-12-28: an optional text box, `brand.anything_else`; personal brands
    get it at the bottom of Your voice; shown on the operator's Onboarding
    panel and used when their documents are built); **Continue** once anything is added, or "I don't
-   have any of these" → **The questions** (a gold note box on top: "Start
-   with the voice memo below: tap Record, then scroll through the questions
-   and answer them", talk like you'd explain it to a friend, you don't need
-   to answer them all; then the **voice memo box right under it** (record in
-   the browser, or upload a recording; while recording a small glass bar
-   stays fixed at the bottom of the screen with "Recording 4:32" and
-   **Stop**, `#recBar`), then the questions: the client's own list,
+   have any of these" → **The questions** (Tait, 2026-12-28: the **voice memo
+   bar** `#recBar` stays at the top of the screen as they scroll and holds
+   every recording button: Record → Stop → **Save**, **Keep recording** or
+   **Restart** (asks first) → "✓ Voice memo saved" with **Record another
+   one** or **Continue**. Another memo is added, never replaces the first:
+   all of them are in `brand.voice_memos`, the newest also in
+   `voice_memo_path`, and the bridge transcribes each one. Under the bar: a
+   gold note box, "Tap Record at the top, then scroll through the questions
+   and answer them", and **Upload a recording** instead; then the questions: the client's own list,
    `social_clients.onboarding_questions`, or the standard 30 in
    `ONBOARDING_QUESTIONS` in shell.js; `[story]` prompts marked "Story";
    `questionsFor()`) → **Inspiration** (round 2: 3 spots to start, each a

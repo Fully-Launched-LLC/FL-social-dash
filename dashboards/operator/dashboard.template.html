@@ -1697,7 +1697,10 @@ async function openOnboarding(clientId) {
   // What they uploaded (migration 010's 'onboarding' bucket), as links that
   // work for a day.
   const brandFiles = ((ob.brand || {}).uploads || []), footageFiles = ((ob.footage || {}).files || []);
-  const paths = brandFiles.concat(footageFiles).map(f => f.path).concat(ob.voice_memo_path ? [ob.voice_memo_path] : [])
+  // Every voice memo they saved: "Record another one" adds to the list.
+  const memoList = (ob.brand || {}).voice_memos || [];
+  const memos = (ob.voice_memo_path && !memoList.some(m => m.path === ob.voice_memo_path) ? [{ path: ob.voice_memo_path, uploaded_at: ob.voice_memo_uploaded_at }] : []).concat(memoList);
+  const paths = brandFiles.concat(footageFiles).map(f => f.path).concat(memos.map(m => m.path))
     .concat(RECS.filter(r => r.kind === "call" && !r.storage_path.includes("/pasted/")).map(r => r.storage_path));
   const SIGNED = {};
   if (paths.length) {
@@ -1719,7 +1722,7 @@ async function openOnboarding(clientId) {
     ${!b.voice && brandFiles.length ? `<div class="modal-field"><b>Brand files (${brandFiles.length})</b><div>${brandFilesByKind(brandFiles, fileLinks)}</div></div>` : ""}
     ${!b.voice && b.socials && Object.keys(b.socials).length ? `<div class="modal-field"><b>Social media</b><div>${BRAND_SOCIALS.filter(([k]) => b.socials[k]).map(([k, label]) => `${label}: ${/^https?:\/\//i.test(b.socials[k]) ? `<a href="${escapeHtml(b.socials[k])}" target="_blank" rel="noopener">${escapeHtml(b.socials[k])}</a>` : escapeHtml(b.socials[k])}`).join("<br>")}</div></div>` : ""}
     ${b.anything_else ? modalField("Anything else we should know", b.anything_else) : ""}
-    ${ob.voice_memo_path ? `<div class="modal-field"><b>Voice memo</b>${SIGNED[ob.voice_memo_path] ? `<audio controls preload="none" src="${escapeHtml(SIGNED[ob.voice_memo_path])}" style="width:100%;margin:4px 0"></audio><a class="btn" href="${escapeHtml(SIGNED[ob.voice_memo_path])}" target="_blank" rel="noopener" download>Download the voice memo</a>` : `<div>Uploaded ${escapeHtml(niceDate(String(ob.voice_memo_uploaded_at || "").slice(0, 10)))}</div>`}</div>` : ""}
+    ${memos.map((m, i) => `<div class="modal-field"><b>Voice memo${memos.length > 1 ? " " + (i + 1) : ""}</b>${SIGNED[m.path] ? `<audio controls preload="none" src="${escapeHtml(SIGNED[m.path])}" style="width:100%;margin:4px 0"></audio><a class="btn" href="${escapeHtml(SIGNED[m.path])}" target="_blank" rel="noopener" download>Download the voice memo</a>` : `<div>Uploaded ${escapeHtml(niceDate(String(m.uploaded_at || "").slice(0, 10)))}</div>`}</div>`).join("")}
     ${ob.footage_done_at || footageFiles.length || (ob.footage || {}).drive_link ? `<div class="modal-field"><b>Footage</b><div>${(ob.footage || {}).drive_link ? `Google Drive folder: <a href="${escapeHtml(ob.footage.drive_link)}" target="_blank" rel="noopener">${escapeHtml(ob.footage.drive_link)}</a><br>` : ""}${footageFiles.length ? `${footageFiles.length} file${footageFiles.length === 1 ? "" : "s"} uploaded:<br>${fileLinks(footageFiles)}` : (ob.footage || {}).none ? "They don't have any footage yet." : ""}</div></div>` : ""}
     ${Object.keys(a).length ? modalField("Their written notes", Object.entries(a).map(([k, v]) => qText(k) + "\n" + v).join("\n\n")) : ""}
     <details class="modal-field" id="obQs">

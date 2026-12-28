@@ -26,6 +26,10 @@ ob_old = {"client_id": "a", "voice_memo_path": "a/voice-memo/old.m4a", "voice_me
 ob_new = {"client_id": "b", "voice_memo_path": "b/voice-memo/new.m4a", "voice_memo_uploaded_at": "2026-10-21T14:00:00+00:00", "questions_requested_at": "x"}
 j = plan_jobs([old, new], [ob_old, ob_new], [], SINCE)
 check("only voice memos uploaded after install are imported", [m["path"] for m in j["import_memos"]] == ["b/voice-memo/new.m4a"])
+ob_two = dict(ob_new, brand={"voice_memos": [{"path": "b/voice-memo/first.m4a", "uploaded_at": "2026-10-21T13:30:00+00:00"},
+    {"path": "b/voice-memo/new.m4a", "uploaded_at": "2026-10-21T14:00:00+00:00"}, {"path": "a/voice-memo/theirs.m4a", "uploaded_at": "2026-10-21T14:00:00+00:00"}]})
+j = plan_jobs([old, new], [ob_old, ob_two], [], SINCE)
+check("every memo they recorded is imported once, only from their own folder", [m["path"] for m in j["import_memos"]] == ["b/voice-memo/first.m4a", "b/voice-memo/new.m4a"])
 rec = {"id": "r1", "client_id": "b", "storage_path": "b/voice-memo/new.m4a", "transcript_status": "waiting"}
 j = plan_jobs([old, new], [ob_old, ob_new], [rec], SINCE)
 check("imported memo isn't imported twice", j["import_memos"] == [])

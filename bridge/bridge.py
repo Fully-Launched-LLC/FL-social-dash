@@ -186,9 +186,15 @@ def plan_jobs(clients, onboardings, recordings, since):
         if (c.get("created_at", "") > since and not c.get("skip_onboarding") and not c.get("onboarding_questions")
                 and not o.get("questions_requested_at")):
             jobs["questions"].append(c)
-        p = o.get("voice_memo_path")
-        if p and p not in rec_paths and (o.get("voice_memo_uploaded_at") or "") > since:
-            jobs["import_memos"].append({"client": c, "path": p})
+        # The newest memo, plus every one in brand.voice_memos ("Record another
+        # one", 2026-12-28). Clients write that list, so only their own folder counts.
+        memos = [(m.get("path"), m.get("uploaded_at")) for m in (o.get("brand") or {}).get("voice_memos") or []
+                 if isinstance(m, dict) and str(m.get("path") or "").startswith(f"{c['id']}/voice-memo/") and ".." not in m["path"]]
+        memos.append((o.get("voice_memo_path"), o.get("voice_memo_uploaded_at")))
+        for p, at in memos:
+            if p and p not in rec_paths and (at or "") > since:
+                rec_paths.add(p)
+                jobs["import_memos"].append({"client": c, "path": p})
     jobs["transcribe"] = [r for r in recordings if r.get("transcript_status") == "waiting"]
     by_client = {}
     for r in recordings:
@@ -1444,7 +1450,7 @@ def sync_agents(sb):
 def check(sb, verbose=True):
     st = load_state()
     clients = sb.select("social_clients", "select=id,name,slug,created_at,skip_onboarding,onboarding_questions")
-    obs = sb.select("social_client_onboarding", "select=client_id,voice_memo_path,voice_memo_uploaded_at,questions_requested_at,docs_requested_at")
+    obs = sb.select("social_client_onboarding", "select=client_id,brand,voice_memo_path,voice_memo_uploaded_at,questions_requested_at,docs_requested_at")
     recs = sb.select("social_onboarding_recordings", "select=*")
     jobs = plan_jobs(clients, obs, recs, st["since"])
     log = []
@@ -1461,7 +1467,7 @@ def check(sb, verbose=True):
         log.append(f"transcribe {r['name']}: {'done' if transcribe_recording(sb, r) else 'failed'}")
     if jobs["transcribe"]:
         recs = sb.select("social_onboarding_recordings", "select=*")
-        jobs = plan_jobs(clients, sb.select("social_client_onboarding", "select=client_id,voice_memo_path,voice_memo_uploaded_at,questions_requested_at,docs_requested_at"), recs, st["since"])
+        jobs = plan_jobs(clients, sb.select("social_client_onboarding", "select=client_id,brand,voice_memo_path,voice_memo_uploaded_at,questions_requested_at,docs_requested_at"), recs, st["since"])
     for c in (jobs["documents"] if on else []):
         log.append(f"documents: {c['name']} -> {ask_for_documents(sb, c)}")
     try:

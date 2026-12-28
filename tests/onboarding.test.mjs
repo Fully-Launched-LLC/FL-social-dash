@@ -104,35 +104,51 @@ r = await row();
 chk("the anything-else note is saved", r.brand.anything_else === "Never post our kids. Sale on Jan 9", r.brand);
 chk("continue saves brand files, socials, the Drive link and the footage", r.brand.done === true && r.brand.files === "uploaded" && r.brand.uploads.length === 3 && r.brand.socials.instagram === "@newco" && !r.brand.socials.facebook
   && r.footage.drive_link === "https://drive.google.com/drive/folders/abc" && r.footage.files.length === 1 && !!r.footage_done_at && !r.completed_at && cur() === "questions", [r.brand, r.footage]);
-chk("questions: an eye-catching note box: start with the voice memo below", !!$("#stepBody .ob-note") && $("#stepBody .ob-note").textContent.includes("Start with the voice memo below: tap Record, then scroll through the questions and answer them.")
+chk("questions: an eye-catching note box, for a browser that can't record", !!$("#stepBody .ob-note") && $("#stepBody .ob-note").textContent.includes("Record a voice memo on your phone answering the questions below, then upload it here.")
   && !/bottom/i.test($("#stepBody").textContent)
   && $("#stepBody .ob-note").textContent.includes("Talk the way you'd explain it to a friend.") && $("#stepBody .ob-note").textContent.includes("Don't feel the need to answer all the questions, but the more information, the better."));
 chk("the questions are all there on one page", w.d.querySelectorAll("#stepBody .qitem").length === 30 && $("#stepBody").textContent.includes("What just happened in their life or business right before they found you"));
 chk("story prompts are marked, with the 'name it, tell it on camera' note", w.d.querySelectorAll("#stepBody .qitem.story").length === 6 && $("#stepBody").textContent.includes("we'll ask you on camera"));
 chk("the voice memo is on the same page, no texting a number", !!$("#stepBody [data-memo]") && !$("#stepBody").textContent.includes("980-312-1255") && !w.d.querySelector('[data-step="memo"]'));
 chk("the voice memo box is at the top, right under the note, before the questions", (() => { const kids = [...w.d.querySelectorAll("#stepBody section > *")]; const note = kids.indexOf($("#stepBody .ob-note")), memoAt = kids.indexOf($("#stepBody .memo-card")), qs = kids.findIndex(k => k.querySelector && k.querySelector(".qitem")); return note >= 0 && memoAt === note + 1 && qs > memoAt; })());
-chk("no recorder in this browser: upload a recording instead", !$("#stepBody [data-rec]") && !!$("#stepBody [data-memo-pick]"));
-chk("the recording bar is hidden when not recording", $("#recBar").classList.contains("hidden"));
-// A browser that can record (a stand-in microphone): the bar stays on screen while recording (R2-7).
+chk("no recorder in this browser: upload a recording instead", !$('[data-bar="record"]') && !!$("#stepBody [data-memo-pick]"));
+chk("the recording bar is hidden when this browser can't record", $("#recBar").classList.contains("hidden"));
+// A browser that can record (a stand-in microphone): the bar at the top holds every recording button (Tait, 2026-12-28).
 w.w.eval(`
   window.MediaRecorder = class { constructor(s) { this.state = "inactive"; this.mimeType = "audio/webm"; } static isTypeSupported() { return false; }
-    start() { this.state = "recording"; } stop() { this.state = "inactive"; this.ondataavailable && this.ondataavailable({ data: new Blob(["x"]) }); this.onstop && this.onstop(); } };
+    start() { this.state = "recording"; } pause() { this.state = "paused"; } resume() { this.state = "recording"; } stop() { this.state = "inactive"; this.ondataavailable && this.ondataavailable({ data: new Blob(["x"]) }); this.onstop && this.onstop(); } };
   if (!URL.createObjectURL) URL.createObjectURL = () => "blob:memo";
   Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } });
   render();`);
-$("#stepBody [data-rec]").click(); await settle();
-chk("recording: a bar stays on screen with the time and Stop", !$("#recBar").classList.contains("hidden") && /Recording\s*0:0\d/.test($("#recBar").textContent) && $("#recBarStop").textContent === "Stop");
-$("#recBarStop").click(); await settle();
-chk("Stop on the bar stops the recording and hides the bar", $("#recBar").classList.contains("hidden") && !!$("#stepBody [data-memo-save]"));
-$("#stepBody [data-redo]").click(); await settle();
+const bar = k => $(`#recBar [data-bar="${k}"]`), barText = () => $("#recBar").textContent;
+const barKeys = () => [...w.d.querySelectorAll("#recBar [data-bar]")].map(b => b.dataset.bar).join("|");
+chk("the bar is on screen before they start, with Record", !$("#recBar").classList.contains("hidden") && barKeys() === "record" && /Tap Record at the top/.test($("#stepBody .ob-note").textContent));
+bar("record").click(); await settle();
+chk("recording: the bar shows the time and Stop", /Recording\s*0:0\d/.test(barText()) && barKeys() === "stop");
+bar("stop").click(); await settle();
+chk("Stop offers Save, Keep recording or Restart", /Stopped at 0:0\d/.test(barText()) && barKeys() === "save|keep|restart" && nextBtn().disabled);
+bar("keep").click(); await settle();
+chk("Keep recording carries on with the same recording", /Recording/.test(barText()) && w.w.eval("recorder.state") === "recording");
+bar("stop").click(); await settle(); bar("restart").click(); await settle();
+chk("Restart asks first", /start over\?/.test(barText()) && barKeys() === "restart-yes|restart-no");
+bar("restart-no").click(); await settle();
+chk("…No keeps the recording", barKeys() === "save|keep|restart");
+bar("restart").click(); await settle(); bar("restart-yes").click(); await settle();
+chk("…Yes deletes it, ready to record again", barKeys() === "record" && !(await row()).voice_memo_path);
 chk("questions: continue is off until the voice memo is saved", nextBtn().disabled && nextBtn().textContent === "Continue");
 w.ui.log.length = 0;
-w.w.eval(`saveMemoFile(new File(["audio-bytes"], "My memo.m4a", { type: "audio/mp4" }), () => render())`); await settle();
+bar("record").click(); await settle(); bar("stop").click(); await settle(); bar("save").click(); await settle();
 r = await row();
 const memoUp = w.ui.log.find(l => l.upload);
-chk("the voice memo uploads to NewCo's voice-memo folder and is recorded", memoUp && memoUp.upload.path.startsWith(NC + "/voice-memo/") && memoUp.upload.path.endsWith(".m4a") && r.voice_memo_path === memoUp.upload.path && !!r.voice_memo_uploaded_at, memoUp);
-chk("saved shows on the page, and continue turns on", /Your voice memo is saved/.test($("#stepBody").textContent) && !nextBtn().disabled);
-nextBtn().click(); await settle();
+chk("the voice memo uploads to NewCo's voice-memo folder and is recorded", memoUp && memoUp.upload.path.startsWith(NC + "/voice-memo/") && memoUp.upload.path.endsWith(".webm") && r.voice_memo_path === memoUp.upload.path && !!r.voice_memo_uploaded_at, memoUp);
+chk("saved shows on the page, and continue turns on", /Your voice memo is saved/.test($("#stepBody").textContent) && !nextBtn().disabled && /✓ Voice memo saved/.test(barText()) && barKeys() === "record|continue" && bar("record").textContent === "Record another one");
+bar("record").click(); await settle();
+chk("Record another one: continue waits until it's saved", nextBtn().disabled && barKeys() === "stop");
+bar("stop").click(); await settle(); bar("save").click(); await settle();
+{ const r2 = await row();
+  chk("…it's added to the first, never replaces it", r2.brand.voice_memos.length === 2 && r2.brand.voice_memos[0].path === r.voice_memo_path && r2.brand.voice_memos[1].path === r2.voice_memo_path && r2.brand.socials.instagram === "@newco" && /saved \(2\)/.test(barText()), r2.brand); }
+bar("continue").click(); await settle();
+chk("the bar is gone after the questions", $("#recBar").classList.contains("hidden"));
 const spots = () => w.d.querySelectorAll("#stepBody .insp-spot");
 const typeIn = (el, v) => { el.value = v; el.dispatchEvent(new w.w.Event("input")); };
 chk("then Inspiration: 3 spots, each a link box and a 'What do you like about it?' box (round 2)", cur() === "style" && $("#stepBody h1").textContent === "Inspiration" && spots().length === 3
@@ -211,6 +227,7 @@ chk("Clients list shows onboarding progress, and only Open portal", ncRow.textCo
 ncRow.querySelector("b.video-card").click(); await settle();
 Array.from(op.d.querySelectorAll("#view-client button")).find(b => b.textContent === "Onboarding").click(); await settle();
 const box = op.d.getElementById("videoModalBox").textContent;
+chk("Onboarding view: every voice memo they saved", box.includes("Voice memo 1") && box.includes("Voice memo 2"));
 chk("Onboarding view: the anything-else note", box.includes("Anything else we should know") && box.includes("Never post our kids. Sale on Jan 9"));
 chk("Onboarding view: brand files, voice memo player, footage and Drive link, transcript, preview", box.includes("Brand files (4)") && box.includes("Logos (1)") && box.includes("Other brand files (3)") && box.includes("What they like about it: the close-ups") && box.includes("In their words: Calm videos with soft music") && box.includes("Social media") && box.includes("Instagram: @newco") && box.includes("Inspiration") && box.includes("@soapmaker") && !!op.d.querySelector('#videoModalBox a[href^="https://signed/' + NC + '/brand/"]') && !!op.d.querySelector('#videoModalBox audio[src^="https://signed/' + NC + '/voice-memo/"]') && box.includes("Download the voice memo") && box.includes("https://drive.google.com/drive/folders/abc") && box.includes("1 file uploaded") && !op.d.getElementById("obSendDocs")
   && op.d.getElementById("obTranscript").value === "we never have time" && !!op.d.querySelector('#videoModalBox a[href="/welcome?client=newco"]'), box.slice(0, 300));
