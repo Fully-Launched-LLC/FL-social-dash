@@ -77,7 +77,8 @@ html body.glass .welcome .ob-note p { color:#fff; }
 //        Your brand   footage (a Google Drive folder link, or upload files /
 //                     folders here), one big drop box for brand files
 //                     (logos, product photos, brand info, fonts, colors),
-//                     and their social links. All optional.
+//                     their social links, and an "Anything else we should
+//                     know?" box. All optional.
 //        The questions  one page: a note on how to answer, the voice memo
 //                     recorder at the top (record here, or upload one; a
 //                     small bar stays on screen while recording), then the
@@ -517,14 +518,26 @@ function brandStepHtml() {
       ${SOCIALS.map(([key, label, ph]) => `<label for="so_${key}">${label}</label>
       <input type="text" id="so_${key}" data-social="${key}" autocomplete="off" placeholder="${ph}" value="${escapeHtml(f[key])}">`).join("")}
     </div>
+    ${anythingElseHtml()}
     <div class="wnav"><button type="button" data-none>I don't have any of these</button>
       <button type="button" class="primary" data-next disabled>Continue</button></div>
     ${errHtml}`;
 }
-// Something to go on: an upload, the Drive link or a social link.
+// "Anything else we should know?": the last box on Your brand, and on Your
+// voice for a personal brand (Tait, 2026-12-28: every onboarding client sees
+// it). Optional; saved in the brand step as brand.anything_else.
+let ANYTHING = null;   // what they've typed this visit, kept across re-renders
+const anythingElse = () => ANYTHING == null ? brandOf().anything_else || "" : ANYTHING;
+function anythingElseHtml() {
+  return `<div class="card ob-part">
+      <h2 id="anythingElseLabel">Anything else we should know? <span class="meta">(optional)</span></h2>
+      <textarea id="anythingElse" aria-labelledby="anythingElseLabel" rows="4" placeholder="Upcoming events, sales, things you never want us to post, links, anything at all.">${escapeHtml(anythingElse())}</textarea>
+    </div>`;
+}
+// Something to go on: an upload, the Drive link, a social link or a note.
 function brandHasSomething() {
   const f = brandForm();
-  return allBrandUploads().length > 0 || doneUploads("footage").length > 0 || [f.drive_link, f.instagram, f.facebook, f.tiktok].some(v => String(v || "").trim());
+  return allBrandUploads().length > 0 || doneUploads("footage").length > 0 || [f.drive_link, f.instagram, f.facebook, f.tiktok, anythingElse()].some(v => String(v || "").trim());
 }
 function refreshBrandButtons(body) {
   const has = brandHasSomething(), busy = uploading();
@@ -625,6 +638,7 @@ function voiceStepHtml() {
       <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="liOk" ${VOICE_LI.ok ? "checked" : ""} style="width:auto;margin-top:3px">
         <span>My LinkedIn has a lot of my organic voice. Grab it from there.</span></label>
       <div class="meta" style="margin-top:6px" data-li-hint></div></div>
+    ${anythingElseHtml()}
     <div class="wnav"><span></span><button type="button" class="primary" data-next disabled>Continue</button></div>
     ${errHtml}`;
 }
@@ -634,6 +648,7 @@ function wireVoice(body) {
   body.querySelector('[data-list="brand"]').innerHTML = uploadListHtml("brand");
   body.querySelector("#liUrl").oninput = () => refreshVoice(body);
   body.querySelector("#liOk").onchange = () => refreshVoice(body);
+  body.querySelector("#anythingElse").oninput = e => { ANYTHING = e.target.value; };
   refreshVoice(body);
   const btn = body.querySelector("[data-next]");
   btn.onclick = async () => {
@@ -641,7 +656,7 @@ function wireVoice(body) {
     setErr(body, "");
     btn.disabled = true;
     const uploads = doneUploads("brand"), linkedin_ok = body.querySelector("#liOk").checked;
-    const r = await save("brand", { ...(brandOf().style ? { style: brandOf().style } : {}), voice: true, uploads, linkedin_url: body.querySelector("#liUrl").value.trim() || null, linkedin_ok,
+    const r = await save("brand", { ...(brandOf().style ? { style: brandOf().style } : {}), voice: true, uploads, linkedin_url: body.querySelector("#liUrl").value.trim() || null, linkedin_ok, anything_else: anythingElse().trim(),
       files: uploads.length >= VOICE_DOCS ? "uploaded" : "linkedin", done: true });
     if (r.error) { btn.disabled = false; return setErr(body, r.error.message); }
     next();
@@ -725,6 +740,7 @@ const WIRE = {
     const form = brandForm();
     body.querySelector("#driveLink").oninput = e => { form.drive_link = e.target.value; refreshBrandButtons(body); };
     body.querySelectorAll("[data-social]").forEach(i => i.oninput = () => { form[i.dataset.social] = i.value; refreshBrandButtons(body); });
+    body.querySelector("#anythingElse").oninput = e => { ANYTHING = e.target.value; refreshBrandButtons(body); };
     refreshBrandButtons(body);
     const finish = none => async () => {
       setErr(body, "");
@@ -736,7 +752,7 @@ const WIRE = {
       SOCIALS.forEach(([k]) => { const v = String(form[k] || "").trim(); if (v) socials[k] = v; });
       // Footage keeps its own place (the footage step), as the old Your footage step saved it.
       let r = await save("footage", { ...footageOf(), drive_link, files, none: !drive_link && !files.length, done: true });
-      if (!r.error) r = await save("brand", { ...brandOf(), files: uploads.length ? "uploaded" : "none", uploads, socials, done: true });
+      if (!r.error) r = await save("brand", { ...brandOf(), files: uploads.length ? "uploaded" : "none", uploads, socials, anything_else: anythingElse().trim(), done: true });
       if (r.error) { refreshBrandButtons(body); return setErr(body, r.error.message); }
       next();
     };

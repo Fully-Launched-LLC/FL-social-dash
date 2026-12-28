@@ -30,7 +30,9 @@ actually film every month, in about 2 hours.
    inspiration step (`brand.style`: `links`, and from 2026-12-17 `items`
    = each link with what they like about it, plus `notes` = what they like
    in their own words; or "build it for me"),
-   product photos and footage they uploaded.
+   product photos and footage they uploaded, and `brand.anything_else`
+   (their "Anything else we should know?" note: events, sales, things they
+   never want posted).
 3. Their own past posts if the links are public (what they already film
    comfortably). Look, don't scrape on a schedule (principle 5).
 

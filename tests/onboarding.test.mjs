@@ -94,11 +94,14 @@ r = await row();
 chk("footage files are saved as they land", r.footage.files.length === 1 && !r.footage_done_at);
 $("#driveLink").value = "https://drive.google.com/drive/folders/abc"; $("#driveLink").dispatchEvent(new w.w.Event("input"));
 $("#so_instagram").value = "@newco"; $("#so_instagram").dispatchEvent(new w.w.Event("input"));
+chk("Your brand ends with an optional 'Anything else we should know?' box", /Anything else we should know\?/.test([...w.w.document.querySelectorAll("#stepBody .card")].pop().textContent) && /never want us to post/.test($("#anythingElse").placeholder));
+$("#anythingElse").value = "Never post our kids. Sale on Jan 9"; $("#anythingElse").dispatchEvent(new w.w.Event("input"));
 // Another upload re-draws the page: what they typed stays.
 w.w.eval(`handleFiles("brand", [{ file: new File(["f"], "Brand.otf", { type: "font/otf" }), rel: "Brand.otf" }], () => render())`); await settle();
-chk("typing survives an upload landing", $("#driveLink").value === "https://drive.google.com/drive/folders/abc" && $("#so_instagram").value === "@newco");
+chk("typing survives an upload landing", $("#driveLink").value === "https://drive.google.com/drive/folders/abc" && $("#so_instagram").value === "@newco" && $("#anythingElse").value === "Never post our kids. Sale on Jan 9");
 nextBtn().click(); await settle();
 r = await row();
+chk("the anything-else note is saved", r.brand.anything_else === "Never post our kids. Sale on Jan 9", r.brand);
 chk("continue saves brand files, socials, the Drive link and the footage", r.brand.done === true && r.brand.files === "uploaded" && r.brand.uploads.length === 3 && r.brand.socials.instagram === "@newco" && !r.brand.socials.facebook
   && r.footage.drive_link === "https://drive.google.com/drive/folders/abc" && r.footage.files.length === 1 && !!r.footage_done_at && !r.completed_at && cur() === "questions", [r.brand, r.footage]);
 chk("questions: an eye-catching note box: start with the voice memo below", !!$("#stepBody .ob-note") && $("#stepBody .ob-note").textContent.includes("Start with the voice memo below: tap Record, then scroll through the questions and answer them.")
@@ -208,6 +211,7 @@ chk("Clients list shows onboarding progress, and only Open portal", ncRow.textCo
 ncRow.querySelector("b.video-card").click(); await settle();
 Array.from(op.d.querySelectorAll("#view-client button")).find(b => b.textContent === "Onboarding").click(); await settle();
 const box = op.d.getElementById("videoModalBox").textContent;
+chk("Onboarding view: the anything-else note", box.includes("Anything else we should know") && box.includes("Never post our kids. Sale on Jan 9"));
 chk("Onboarding view: brand files, voice memo player, footage and Drive link, transcript, preview", box.includes("Brand files (4)") && box.includes("Logos (1)") && box.includes("Other brand files (3)") && box.includes("What they like about it: the close-ups") && box.includes("In their words: Calm videos with soft music") && box.includes("Social media") && box.includes("Instagram: @newco") && box.includes("Inspiration") && box.includes("@soapmaker") && !!op.d.querySelector('#videoModalBox a[href^="https://signed/' + NC + '/brand/"]') && !!op.d.querySelector('#videoModalBox audio[src^="https://signed/' + NC + '/voice-memo/"]') && box.includes("Download the voice memo") && box.includes("https://drive.google.com/drive/folders/abc") && box.includes("1 file uploaded") && !op.d.getElementById("obSendDocs")
   && op.d.getElementById("obTranscript").value === "we never have time" && !!op.d.querySelector('#videoModalBox a[href="/welcome?client=newco"]'), box.slice(0, 300));
 op.w.closeVideoModal();

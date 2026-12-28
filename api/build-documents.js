@@ -123,6 +123,7 @@ function extraContext(ob) {
   if (b.fonts || (b.colors || []).length || b.aesthetic) lines.push(`Brand (from their onboarding form, not the recording, so don't quote it as speech): fonts ${b.fonts || "not given"}; colors ${(b.colors || []).join(", ") || "not given"}; look and feel ${b.aesthetic || "not given"}.`);
   const a = ob.answers || {};
   const notes = Object.entries(a).filter(([, v]) => v);
+  if (b.anything_else) notes.push(["Anything else we should know", b.anything_else]);
   if (notes.length) lines.push("Written notes from their onboarding form (you may use these, labelled as 'written note', never as recording quotes):\n" + notes.map(([k, v]) => `- ${k}: ${v}`).join("\n"));
   return lines.length ? "\n" + lines.join("\n\n") + "\n" : "";
 }
