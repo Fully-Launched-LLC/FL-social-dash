@@ -20,16 +20,18 @@ html body.glass .welcome .wstep .ob-part label { color:rgba(255,255,255,.9); }
 .insp-spot .insp-num { font-size:12px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; opacity:.75; margin-bottom:6px; }
 .insp-spot .insp-note-label { margin-top:10px; display:block; }
 .insp-add { margin:2px 0 18px; }
-/* While recording: a small bar stays on screen so they can scroll the
-   questions and still see it's recording (Tait, 2026-12-17, round 2). */
-.rec-bar { position:fixed; left:50%; bottom:calc(16px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); z-index:60;
-  display:flex; align-items:center; gap:14px; padding:10px 12px 10px 18px; border-radius:999px;
-  background:rgba(8,22,44,.72); -webkit-backdrop-filter:blur(18px) saturate(160%); backdrop-filter:blur(18px) saturate(160%);
-  border:1px solid rgba(255,255,255,.18); box-shadow:inset 1px 1px 0 rgba(255,255,255,.12), 0 12px 30px rgba(0,0,0,.35); color:#fff; font-size:15px; }
+/* The voice memo bar (Tait, 2026-12-28): stays at the top of the screen as
+   they scroll the questions, and holds every recording button. */
+.rec-bar { position:sticky; top:calc(10px + env(safe-area-inset-top, 0px)); z-index:60; margin:0 0 20px;
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 14px; padding:12px 14px 12px 20px; border-radius:26px;
+  background:rgba(8,22,44,.82); -webkit-backdrop-filter:blur(18px) saturate(160%); backdrop-filter:blur(18px) saturate(160%);
+  border:1px solid rgba(220,199,161,.6); box-shadow:inset 1px 1px 0 rgba(255,255,255,.12), 0 12px 30px rgba(0,0,0,.35); color:#fff; font-size:15px; }
 .rec-bar.hidden { display:none; }
 .rec-bar-label { display:inline-flex; align-items:center; gap:8px; }
+.rec-bar-label.bad { color:#ffb4ae; flex:1 1 100%; }
 .rec-bar b { font-variant-numeric:tabular-nums; }
-.rec-bar button { padding:8px 18px; }
+.rec-bar-btns { display:flex; gap:8px; flex-wrap:wrap; }
+.rec-bar button { padding:9px 18px; }
 @media (prefers-reduced-transparency: reduce) { .rec-bar { background:#0b1d38; -webkit-backdrop-filter:none; backdrop-filter:none; } }
 .ob-note { display:flex; gap:14px; align-items:flex-start; padding:18px 20px; margin:6px 0 20px; border-radius:20px;
   border:1px solid rgba(220,199,161,.9); border-left:5px solid #C4AB82; background:linear-gradient(135deg, rgba(196,171,130,.38), rgba(196,171,130,.16));
@@ -42,7 +44,10 @@ html body.glass .welcome .ob-note p { color:#fff; }
 .memo-reminder.done { border-color:rgba(120,200,150,.8); border-left-color:#5fbf86; background:linear-gradient(135deg, rgba(95,191,134,.28), rgba(95,191,134,.12)); }
 @media (max-width:560px) {
   .ob-brand-drop .dropzone { padding:28px 14px; }
-  .rec-bar { width:calc(100% - 24px); justify-content:space-between; }
+  .rec-bar { padding:12px 14px; }
+  .rec-bar-btns:not(:has(> :nth-child(2))) { flex:none; }
+  .rec-bar-btns:has(> :nth-child(2)) { flex:1 1 100%; }
+  .rec-bar-btns:has(> :nth-child(2)) button { flex:1 1 auto; padding:9px 10px; }
   .ob-note { padding:14px 14px; }
   .ob-note p { font-size:15px; }
   .wnav button { flex:1 1 100%; }
@@ -61,10 +66,10 @@ html body.glass .welcome .ob-note p { color:#fff; }
     <div class="brand"><img src="/assets/logo-white.png" alt="Fully Launched" style="width:180px"></div>
     <div id="opBanner"></div>
     <nav class="steps" id="steps" aria-label="Onboarding steps"></nav>
+    <div class="rec-bar hidden" id="recBar" role="region" aria-label="Your voice memo"></div>
     <main id="stepBody"></main>
   </div>
 </div>
-<div class="rec-bar hidden" id="recBar" role="status" aria-live="polite"><span class="rec-bar-label"><span class="rec-dot"></span> Recording <b id="recBarTime">0:00</b></span><button type="button" class="accent" id="recBarStop">Stop</button></div>
 
 <script>/*__SHELL_JS__*/</script>
 <script>/*__AUTH_JS__*/</script>
@@ -79,10 +84,11 @@ html body.glass .welcome .ob-note p { color:#fff; }
 //                     (logos, product photos, brand info, fonts, colors),
 //                     their social links, and an "Anything else we should
 //                     know?" box. All optional.
-//        The questions  one page: a note on how to answer, the voice memo
-//                     recorder at the top (record here, or upload one; a
-//                     small bar stays on screen while recording), then the
-//                     questions
+//        The questions  one page: the voice memo bar, which stays at the top
+//                     of the screen (Record, Stop, then Save / Keep
+//                     recording / Restart, then Record another one or
+//                     Continue), a note on how to answer, "upload one
+//                     instead", then the questions
 //        Inspiration  a spot per video or account they like (link + what
 //                     they like about it), or just words, or "Build it for
 //                     me"; then their portal.
@@ -118,7 +124,9 @@ const UPLOADS = {};
 const liveUploads = zone => UPLOADS[zone] || (UPLOADS[zone] = []);
 const brandKindOf = zone => zone.startsWith("brand_") ? zone.slice(6) : null;
 const isBrandZone = zone => zone === "brand" || !!brandKindOf(zone);
-let memo = { state: "none" };   // none | recording | recorded | uploading | error
+// The voice memo: none | starting | recording | paused (tapped Stop, can keep going) |
+// stopped (the browser ended it: save or restart) | uploading | error.
+let memo = { state: "none" };
 
 // A client who's already onboarded (social_clients.skip_onboarding,
 // migration 015) only makes a password, then goes to their dashboard.
@@ -216,6 +224,7 @@ function render() {
   const body = document.getElementById("stepBody");
   body.innerHTML = `<section class="wstep${onPassword ? " pw-page" : ""}" data-current="${current}">${STEPS[current]()}</section>`;
   (WIRE[current] || (() => {}))(body);
+  renderRecBar();
 }
 const errHtml = `<div class="auth-error" data-err></div>`;
 const setErr = (body, msg) => { const e = body.querySelector("[data-err]"); if (e) e.textContent = msg || ""; };
@@ -228,7 +237,9 @@ const uploadFile = async (path, file, onProgress) => {
   return uploadToBucket(BUCKET, path, file, onProgress);
 };
 const uploading = () => Object.values(UPLOADS).some(list => list.some(u => u.status === "uploading")) || memo.state === "uploading";
-window.addEventListener("beforeunload", e => { if (uploading()) { e.preventDefault(); e.returnValue = ""; } });
+// A recording that isn't saved yet: never let it be lost by accident.
+const memoUnsaved = () => ["starting", "recording", "paused", "stopped", "uploading"].includes(memo.state) || (memo.state === "error" && !!memo.file);
+window.addEventListener("beforeunload", e => { if (uploading() || memoUnsaved()) { e.preventDefault(); e.returnValue = ""; } });
 
 // A drop zone: drag and drop files (or folders, where allowed), or choose them.
 function dropzoneHtml(zone, { folders, small, title, button }) {
@@ -329,99 +340,144 @@ function wireDropzone(body, zone, rerender) {
 
 // ---------- the voice memo ----------
 const canRecord = () => !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-let recorder = null, recChunks = [], recTimer = null, recStart = 0;
-function memoHtml() {
-  const saved = OB && OB.voice_memo_path;
-  if (memo.state === "recording") return `<div class="memo-rec"><span class="rec-dot"></span> Recording <b id="recTime">0:00</b></div>
-    <p class="meta">Keep this page open while you scroll and talk. Tap Stop when you're finished.</p>
-    <button type="button" class="accent" data-stop>Stop</button>`;
-  if (memo.state === "recorded") return `<p class="meta">Listen back if you like, then save it.</p>
-    <audio controls src="${memo.url}" style="width:100%"></audio>
-    <div class="dz-buttons" style="margin-top:12px"><button type="button" class="primary" data-memo-save>Save my voice memo</button><button type="button" data-redo>Record again</button></div>`;
-  if (memo.state === "uploading") return `<p>Saving your voice memo… <b>${memo.pct || 0}%</b></p><div class="up-bar"><div style="width:${memo.pct || 0}%"></div></div><p class="meta">Keep this page open until it's saved.</p>`;
-  return `${saved ? `<div class="memo-saved">✓ Your voice memo is saved.</div><p class="meta">Want to replace it? Record or upload a new one.</p>` : `<p class="meta">Tap Record, then scroll down and talk through your answers in one go. About 15 to 25 minutes is perfect. Already recorded one on your phone? Upload it instead.</p>`}
-    ${memo.state === "error" ? `<p class="auth-error">${escapeHtml(memo.error || "That didn't work.")}</p>${memo.file ? `<div class="dz-buttons" style="margin-bottom:10px"><button type="button" class="primary" data-memo-retry>Try saving again</button></div>` : ""}` : ""}
-    <div class="dz-buttons">${canRecord() ? `<button type="button" class="accent" data-rec>● Record</button>` : ""}<button type="button" ${canRecord() ? "" : `class="primary"`} data-memo-pick>Upload a recording</button></div>
-    <input type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.caf" hidden data-memo-file>`;
+// Every memo they've saved. The newest is voice_memo_path (as before); all of
+// them are in the brand step as voice_memos = [{ path, name, size,
+// uploaded_at }] ("Record another one" adds to the first, it never replaces it).
+function savedMemos() {
+  const list = brandOf().voice_memos || [], p = OB && OB.voice_memo_path;
+  return p && !list.some(m => m.path === p) ? [{ path: p, name: "voice memo", uploaded_at: OB.voice_memo_uploaded_at }].concat(list) : list;
 }
-// The bar that stays on screen while recording (Tait, 2026-12-17, round 2):
-// "Recording 4:32" and Stop, so they can scroll the questions.
-const stopRecording = () => recorder && recorder.state !== "inactive" && recorder.stop();
-function showRecBar(on) {
+const memoSaved = () => !!(OB && OB.voice_memo_path);
+const memoReady = () => memoSaved() && !memoUnsaved();   // they can move on
+let recorder = null, recChunks = [], recTimer = null, recStart = 0, recBefore = 0, recThen = null;
+const recSeconds = () => Math.floor((recBefore + (memo.state === "recording" ? Date.now() - recStart : 0)) / 1000);
+const recTime = () => { const t = recSeconds(); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
+
+function recBarHtml() {
+  const row = (label, btns, bad) => `<span class="rec-bar-label${bad ? " bad" : ""}"${bad ? ' role="alert"' : ""}>${label}</span>${btns ? `<span class="rec-bar-btns">${btns}</span>` : ""}`;
+  if (memo.confirm) return row("Delete this recording and start over?", `<button type="button" class="accent" data-bar="restart-yes">Yes, start over</button><button type="button" data-bar="restart-no">No, keep it</button>`);
+  switch (memo.state) {
+    case "starting": return row("Starting… <span class=\"meta\">Allow the microphone if asked</span>");
+    case "recording": return row(`<span class="rec-dot"></span> Recording <b id="recBarTime">${recTime()}</b>`, `<button type="button" class="accent" data-bar="stop">Stop</button>`);
+    case "paused": case "stopped": return row(`Stopped at <b>${recTime()}</b>`, `<button type="button" class="accent" data-bar="save">Save</button>${memo.state === "paused" ? `<button type="button" data-bar="keep">Keep recording</button>` : ""}<button type="button" data-bar="restart">Restart</button>`);
+    case "uploading": return row(`Saving… <b id="recBarPct">${memo.pct || 0}%</b> <span class="meta">Keep this page open</span>`);
+    case "error": if (memo.file) return row(escapeHtml(memo.error), `<button type="button" class="accent" data-bar="retry">Try saving again</button><button type="button" data-bar="restart">Restart</button>`, true);
+  }
+  const err = memo.state === "error" ? `<span class="rec-bar-label bad" role="alert">${escapeHtml(memo.error || "That didn't work.")}</span>` : "";
+  if (memoSaved()) return err + row(`✓ Voice memo${savedMemos().length > 1 ? "s" : ""} saved${savedMemos().length > 1 ? ` (${savedMemos().length})` : ""}`, `${canRecord() ? `<button type="button" data-bar="record">Record another one</button>` : ""}<button type="button" class="primary" data-bar="continue">Continue</button>`);
+  return err + (canRecord() ? row("Your voice memo", `<button type="button" class="accent" data-bar="record">● Record</button>`) : "");
+}
+function renderRecBar() {
   const bar = document.getElementById("recBar");
-  if (!bar) return;
-  bar.classList.toggle("hidden", !on);
-  if (on) document.getElementById("recBarTime").textContent = "0:00";
-  document.getElementById("recBarStop").onclick = stopRecording;
+  const html = current === "questions" || memoUnsaved() ? recBarHtml() : "";
+  bar.classList.toggle("hidden", !html);
+  bar.innerHTML = html;
+  bar.querySelectorAll("[data-bar]").forEach(b => b.onclick = () => BAR[b.dataset.bar]());
 }
+// The bar, and the page under it (without moving their place in the questions).
+function refreshMemo() {
+  if (current !== "questions") return renderRecBar();
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+}
+function setMemo(m) { memo = m; refreshMemo(); }
+
+async function startRecording() {
+  if (memoUnsaved()) return;
+  setMemo({ state: "starting" });   // the microphone (or its permission pop-up) can take a moment
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
+    const rec = recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    const chunks = recChunks = [];
+    recThen = null;
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      if (recorder !== rec) return;   // they restarted
+      clearInterval(recTimer);
+      recorder = null;
+      if (memo.state === "recording") recBefore += Date.now() - recStart;
+      const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+      const then = recThen; recThen = null;
+      setMemo({ state: "stopped", blob });
+      if (then) then();
+    };
+    rec.start(1000);
+    recBefore = 0; recStart = Date.now();
+    setMemo({ state: "recording" });
+    tickTimer();
+  } catch (e) { setMemo({ state: "error", error: "We couldn't use your microphone (" + (e.message || e) + "). Allow microphone access, or upload a recording instead." }); }
+}
+function tickTimer() {
+  clearInterval(recTimer);
+  recTimer = setInterval(() => { const t = document.getElementById("recBarTime"); if (t) t.textContent = recTime(); }, 500);
+}
+function saveRecording() {
+  // Still paused: end it first, then save what it recorded.
+  if (memo.state === "paused" && recorder) { recThen = saveRecording; return recorder.stop(); }
+  const ext = memo.blob.type.includes("mp4") ? "m4a" : "webm";
+  return saveMemoFile(new File([memo.blob], "voice-memo." + ext, { type: memo.blob.type }));
+}
+const BAR = {
+  record: startRecording,
+  // Stop holds the recording, so they can save it, keep going or restart.
+  stop: () => {
+    if (!recorder || recorder.state !== "recording") return;
+    if (!recorder.pause) return recorder.stop();
+    recorder.pause();
+    recBefore += Date.now() - recStart;
+    clearInterval(recTimer);
+    setMemo({ state: "paused" });
+  },
+  keep: () => { recorder.resume(); recStart = Date.now(); setMemo({ state: "recording" }); tickTimer(); },
+  save: () => saveRecording(),
+  retry: () => saveMemoFile(memo.file),
+  restart: () => setMemo({ ...memo, confirm: true }),
+  "restart-no": () => setMemo({ ...memo, confirm: false }),
+  "restart-yes": () => {
+    const old = recorder; recorder = null; recThen = null;
+    clearInterval(recTimer);
+    if (old && old.state !== "inactive") old.stop();
+    setMemo({ state: "none" });
+  },
+  continue: () => { const b = document.querySelector("#stepBody [data-next]"); if (b) b.click(); },
+};
+
 // A storage or database error in words (some come back as objects).
 const errText = e => (e && (e.message || e.error_description || e.error)) || String(e || "unknown error");
-async function saveMemoFile(file, rerender) {
+async function saveMemoFile(file) {
   const ext = (file.name && file.name.includes(".")) ? file.name.split(".").pop().toLowerCase() : (file.type.includes("mp4") ? "m4a" : file.type.includes("ogg") ? "ogg" : "webm");
   const path = `${CLIENT.id}/voice-memo/${Date.now()}-voice-memo.${safeName(ext)}`;
-  const kept = { blob: memo.blob, url: memo.url, file };
-  memo = { state: "uploading", pct: 0, ...kept };
-  rerender();
+  const before = savedMemos();
+  setMemo({ state: "uploading", pct: 0, file });
   try {
-    await uploadFile(path, file, pct => { memo.pct = pct; const el = document.querySelector("[data-memo]"); if (el) el.innerHTML = memoHtml(); });
-    const r = await save("voice_memo", { path, name: file.name || "voice memo", size: file.size });
+    await uploadFile(path, file, pct => { memo.pct = pct; const el = document.getElementById("recBarPct"); if (el) el.textContent = pct + "%"; });
+    const entry = { path, name: file.name || "voice memo", size: file.size, uploaded_at: new Date().toISOString() };
+    let r = await save("voice_memo", { path, name: entry.name, size: file.size });
+    if (r.error) throw r.error;
+    r = await save("brand", { ...brandOf(), voice_memos: before.concat(entry) });
     if (r.error) throw r.error;
     memo = { state: "none" };
   } catch (e) {
     // Keep the recording, so a failed save never means recording it again.
     console.error("voice memo save failed", e);
-    memo = { state: "error", ...kept, error: "Your voice memo didn't save (" + errText(e) + "). Your recording is still here: tap Try saving again." };
+    memo = { state: "error", file, error: "Your voice memo didn't save (" + errText(e) + "). Your recording is still here." };
   }
-  rerender();
+  refreshMemo();
 }
-function wireMemo(body, rerender) {
-  const box = body.querySelector("[data-memo]");
-  const q = s => box.querySelector(s);
-  if (q("[data-rec]")) q("[data-rec]").onclick = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
-      recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
-      recChunks = [];
-      recorder.ondataavailable = e => { if (e.data && e.data.size) recChunks.push(e.data); };
-      recorder.onstop = () => {
-        stream.getTracks().forEach(t => t.stop());
-        clearInterval(recTimer);
-        showRecBar(false);
-        const blob = new Blob(recChunks, { type: recorder.mimeType || "audio/webm" });
-        memo = { state: "recorded", blob, url: URL.createObjectURL(blob) };
-        rerender();
-      };
-      recorder.start(1000);
-      recStart = Date.now();
-      memo = { state: "recording" };
-      rerender();
-      showRecBar(true);
-      recTimer = setInterval(() => {
-        const s = Math.floor((Date.now() - recStart) / 1000), txt = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-        ["recTime", "recBarTime"].forEach(id => { const t = document.getElementById(id); if (t) t.textContent = txt; });
-      }, 500);
-    } catch (e) { memo = { state: "error", error: "We couldn't use your microphone (" + (e.message || e) + "). Allow microphone access, or upload a recording instead." }; rerender(); }
-  };
-  if (q("[data-stop]")) q("[data-stop]").onclick = stopRecording;
-  if (q("[data-memo-retry]")) q("[data-memo-retry]").onclick = () => saveMemoFile(memo.file, rerender);
-  if (q("[data-redo]")) q("[data-redo]").onclick = () => { memo = { state: "none" }; rerender(); };
-  if (q("[data-memo-save]")) q("[data-memo-save]").onclick = () => {
-    const ext = memo.blob.type.includes("mp4") ? "m4a" : "webm";
-    saveMemoFile(new File([memo.blob], "voice-memo." + ext, { type: memo.blob.type }), rerender);
-  };
-  if (q("[data-memo-pick]")) { const input = q("[data-memo-file]"); q("[data-memo-pick]").onclick = () => input.click(); input.onchange = () => { if (input.files[0]) saveMemoFile(input.files[0], rerender); }; }
+// Under the note: a recording they already made can be uploaded instead.
+function memoUploadHtml() {
+  if (memoUnsaved()) return `<p class="meta" style="margin:0">Keep this page open until your voice memo is saved.</p>`;
+  return `<p class="meta" style="margin:0 0 10px">Already recorded one on your phone? Upload it instead.</p>
+    <div class="dz-buttons"><button type="button" data-memo-pick>Upload a recording</button></div>
+    <input type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.caf" hidden data-memo-file>`;
 }
-
-// The reminder under the last question (Tait, 2026-12-17, round 3): once
-// they're done talking, scroll back up, Stop, Save my voice memo, Continue.
-// A button takes them back to the memo; once saved it just says so.
+// The reminder under the last question (Tait, 2026-12-17, round 3; the bar
+// is at the top of the screen since 2026-12-28).
 function memoReminderHtml() {
-  const saved = OB && OB.voice_memo_path && memo.state !== "uploading" && memo.state !== "recorded" && memo.state !== "recording";
-  if (saved) return `<div class="ob-note memo-reminder done" role="note" data-memo-reminder><div><p><b>✓ Your voice memo is saved.</b> Tap Continue.</p></div></div>`;
+  if (memoReady()) return `<div class="ob-note memo-reminder done" role="note" data-memo-reminder><div><p><b>✓ Your voice memo is saved.</b> Tap Continue.</p></div></div>`;
   return `<div class="ob-note memo-reminder" role="note" data-memo-reminder><div class="ob-note-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></div><div>
-      <p><b>Done talking?</b> Scroll back up to your voice memo, tap <b>Stop</b>, then tap <b>Save my voice memo</b>. Once it says ✓ saved, tap Continue.</p>
-      <div class="dz-buttons" style="margin-top:12px"><button type="button" class="accent" data-to-memo>Take me to my voice memo</button></div></div></div>`;
+      <p><b>Done talking?</b> Tap <b>Stop</b> at the top of the screen, then <b>Save</b>. Once it says ✓ saved, tap Continue.</p></div></div>`;
 }
 
 // ---------- the steps ----------
@@ -468,13 +524,13 @@ const STEPS = {
   questions: () => `
     <h1>The questions</h1>
     <div class="ob-note" role="note"><div class="ob-note-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/></svg></div><div>
-      <p><b>Start with the voice memo below: tap Record, then scroll through the questions and answer them.</b> Talk the way you'd explain it to a friend.</p>
+      <p><b>${canRecord() ? "Tap Record at the top, then scroll through the questions and answer them." : "Record a voice memo on your phone answering the questions below, then upload it here."}</b> Talk the way you'd explain it to a friend.</p>
       <p>Don't feel the need to answer all the questions, but the more information, the better.</p></div></div>
-    <div class="card memo-card"><h2>Your voice memo</h2><div data-memo>${memoHtml()}</div></div>
+    <div class="card memo-card" data-memo>${memoUploadHtml()}</div>
     <div class="card">${questionsFor(CLIENT).map(s => `<div class="qsec"><h3>${escapeHtml(s.section)}</h3>${s.note ? `<p class="meta qnote">${escapeHtml(s.note)}</p>` : ""}<ol class="doc-body" style="margin:0 0 6px">${s.items.map(it => `
       <li class="qitem${it.story ? " story" : ""}"><div class="q">${it.story ? `<span class="badge qstory">Story</span> ` : ""}${escapeHtml(it.q)}</div></li>`).join("")}</ol></div>`).join("")}</div>
     ${memoReminderHtml()}
-    <div class="wnav"><span></span><button type="button" class="primary" data-next ${OB && OB.voice_memo_path && memo.state !== "uploading" ? "" : "disabled"}>${personalBrand() ? "I'm done, take me to my portal" : "Continue"}</button></div>
+    <div class="wnav"><span></span><button type="button" class="primary" data-next ${memoReady() ? "" : "disabled"}>${personalBrand() ? "I'm done, take me to my portal" : "Continue"}</button></div>
     ${errHtml}`,
 };
 
@@ -656,7 +712,7 @@ function wireVoice(body) {
     setErr(body, "");
     btn.disabled = true;
     const uploads = doneUploads("brand"), linkedin_ok = body.querySelector("#liOk").checked;
-    const r = await save("brand", { ...(brandOf().style ? { style: brandOf().style } : {}), voice: true, uploads, linkedin_url: body.querySelector("#liUrl").value.trim() || null, linkedin_ok, anything_else: anythingElse().trim(),
+    const r = await save("brand", { ...(brandOf().style ? { style: brandOf().style } : {}), ...(brandOf().voice_memos ? { voice_memos: brandOf().voice_memos } : {}), voice: true, uploads, linkedin_url: body.querySelector("#liUrl").value.trim() || null, linkedin_ok, anything_else: anythingElse().trim(),
       files: uploads.length >= VOICE_DOCS ? "uploaded" : "linkedin", done: true });
     if (r.error) { btn.disabled = false; return setErr(body, r.error.message); }
     next();
@@ -760,12 +816,10 @@ const WIRE = {
     body.querySelector("[data-next]").onclick = finish(false);
   },
   questions: body => {
-    const rerender = () => { if (current === "questions") { const y = window.scrollY; render(); window.scrollTo(0, y); } };
-    wireMemo(body, rerender);
-    const toMemo = body.querySelector("[data-to-memo]");
-    if (toMemo) toMemo.onclick = () => body.querySelector(".memo-card").scrollIntoView({ behavior: "smooth", block: "start" });
+    const pick = body.querySelector("[data-memo-pick]"), file = body.querySelector("[data-memo-file]");
+    if (pick) { pick.onclick = () => file.click(); file.onchange = () => { if (file.files[0]) saveMemoFile(file.files[0]); }; }
     body.querySelector("[data-next]").onclick = async e => {
-      if (!(OB && OB.voice_memo_path)) return;
+      if (!memoReady()) return;
       if (!personalBrand()) return next();   // then Inspiration
       // Personal brands (041): the questions are last; straight to the portal and its walkthrough.
       e.target.disabled = true;

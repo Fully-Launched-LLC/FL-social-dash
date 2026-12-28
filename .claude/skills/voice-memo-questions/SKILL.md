@@ -24,6 +24,21 @@ about 30 to 45 minutes of talking, has to give us five things:
 5. **Their offer.** What they sell, prices, results, objections, how
    people start.
 
+## How it starts (Tait, 2026-12-28)
+
+Tait says "write questions for <client>" and gives their website and
+whatever he knows about them. Nothing writes these on its own: a client
+with no list of their own sees the standard questions. So, in order:
+
+1. Save what Tait gave you, as he said it, in `clients/<slug>/sources/`.
+2. Read their website and run `industry-primer`.
+3. Write the questions with this skill, using everything the Account
+   Manager was trained on: `.claude/agents/account-manager.md` and, on
+   Tait's Mac, `~/code/FL-social-dash/team/account-manager/rules.md` and
+   `playbook.md` (private: never copy them into the repo).
+4. Show Tait, change what he asks, then save them to the dashboard.
+5. Only after that does the invite go out, and only when Tait says so.
+
 ## Read first
 
 `clients/<slug>/brain.md`, `research/industry-primer.md` (its customer
@@ -123,11 +138,11 @@ Note: Just name each story in a sentence or two. Don't tell it in full: we'll as
 
 2. **Show Tait the questions** (just the list) and ask for changes.
 
-3. **Put them on the dashboard.** In the team (Paperclip), the Account
-   Manager saves them with the bridge:
+3. **Put them on the dashboard, once Tait says they're good.** Claude does
+   this itself (Paperclip is retired):
    `python3 bridge/bridge.py questions put --client <slug> --file clients/<slug>/sources/interview-questions.md`.
-   They show on the client's welcome page and on Clients → Onboarding,
-   where Tait copies or sends them. By hand: Clients → **Onboarding** →
+   They show on the client's welcome page and on Clients → Onboarding.
+   By hand: Clients → **Onboarding** →
    *Their voice memo questions* → paste the text block → *Save their
    questions*. That's what the client sees on their Questions page, with
    story prompts marked "Story". If Tait asks Claude to do it: in his

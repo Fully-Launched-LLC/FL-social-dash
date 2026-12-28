@@ -154,7 +154,7 @@ chk("Tait's Onboarding panel shows their voice and their style", panel.includes(
 const w2 = await openPage("welcome.html", CL3, "https://fl.test/welcome");
 w2.w.eval(`go("questions")`); await settle();
 w2.w.eval(`sbClient.storage.from = () => ({ upload: async () => ({ error: { message: "Payload too large" } }) }); saveMemoFile(new File(["a"], "memo.m4a", { type: "audio/mp4" }), () => render())`); await settle();
-chk("a failed save says why and keeps the recording", /didn't save \(Payload too large\)/.test(w2.d.getElementById("stepBody").textContent) && !!w2.d.querySelector("[data-memo-retry]"));
+chk("a failed save says why and keeps the recording", /didn't save \(Payload too large\)/.test(w2.d.getElementById("recBar").textContent) && !!w2.d.querySelector('[data-bar="retry"]'));
 
 console.log(`${counts.pass} passed, ${counts.fail} failed`);
 process.exit(counts.fail ? 1 : 0);
