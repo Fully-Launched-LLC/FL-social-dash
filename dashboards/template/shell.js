@@ -394,6 +394,79 @@ function initRouter(defaultView) {
   return activate;
 }
 
+// ---------- B-roll library (Tait, 2026-12-28; migration 052) ----------
+// The clips live in each client's Google Drive; the bridge tags them
+// (bridge/broll.py). Shared by the operator's and the editor's B-roll page.
+// The operator's page follows its own client switch (opts.client); the
+// editor's has one here. BROLL.error is set before 052 is run.
+let BROLL = { clips: [], folders: [], loaded: false, error: "", client: "all", group: "", q: "", show: 60 };
+async function loadBroll() {
+  const [clips, folders] = await Promise.all([
+    sbClient.from("social_broll").select("*").is("removed_at", null).order("created_at", { ascending: false }),
+    sbClient.rpc("social_broll_folders"),
+  ]);
+  BROLL.clips = clips.data || []; BROLL.folders = folders.data || [];
+  BROLL.error = (clips.error || folders.error || {}).message || ""; BROLL.loaded = true;
+}
+const brollTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const brollDrive = b => `https://drive.google.com/file/d/${encodeURIComponent(b.drive_file_id)}/view`;
+const brollText = b => [b.title, b.description, b.clip_group, b.file_name, ...(b.tags || []), ...(b.moments || []).map(m => m.what)].filter(Boolean).join(" ").toLowerCase();
+function renderBroll(root, opts = {}) {
+  if (!BROLL.loaded) { root.innerHTML = '<div class="empty">Loading…</div>'; return; }
+  if (BROLL.error) { root.innerHTML = `<div class="card"><b>The B-roll library isn't switched on yet</b><div class="meta">Run migration 052 in Supabase, then refresh.</div></div>`; return; }
+  const client = opts.client || BROLL.client, folder = BROLL.folders.find(f => f.client_id === client);
+  const name = id => (BROLL.folders.find(f => f.client_id === id) || {}).client_name || "";
+  const mine = BROLL.clips.filter(b => client === "all" || b.client_id === client);
+  const groups = [...new Set(mine.map(b => b.clip_group).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  if (BROLL.group && !groups.includes(BROLL.group)) BROLL.group = "";
+  const chip = (attr, key, label, n, on) => `<button class="chip ${on ? "active" : ""}" ${attr}="${escapeHtml(key)}" aria-pressed="${on}">${chipLabel(label, n)}</button>`;
+  root.innerHTML = `
+    ${opts.client ? "" : `<div class="chip-row" style="margin-bottom:12px">${chip("data-bclient", "all", "All clients", BROLL.clips.length, client === "all")}${BROLL.folders.map(f => chip("data-bclient", f.client_id, f.client_name, BROLL.clips.filter(b => b.client_id === f.client_id).length, client === f.client_id)).join("")}</div>`}
+    <div class="broll-bar"><input type="search" id="brollQ" placeholder="Search clips: hands, close up, outside…" aria-label="Search B-roll" value="${escapeHtml(BROLL.q)}">
+      ${folder ? `<a class="btn" href="${escapeHtml(folder.broll_library)}" target="_blank" rel="noopener">Open in Google Drive</a>` : ""}</div>
+    ${groups.length ? `<div class="chip-row" style="margin:12px 0">${chip("data-bgroup", "", "All", mine.length, !BROLL.group)}${groups.map(g => chip("data-bgroup", g, g, mine.filter(b => b.clip_group === g).length, BROLL.group === g)).join("")}</div>` : ""}
+    <div id="brollGrid"></div>`;
+  const grid = root.querySelector("#brollGrid");
+  const draw = () => {
+    const words = BROLL.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const found = mine.filter(b => (!BROLL.group || b.clip_group === BROLL.group) && words.every(w => brollText(b).includes(w)));
+    grid.innerHTML = found.length ? `<div class="broll-grid">${found.slice(0, BROLL.show).map(b => `<button class="broll-clip" data-broll="${b.id}">
+        <span class="broll-pic">${b.thumb_path ? `<img alt="" data-still="${escapeHtml(b.thumb_path)}">` : ""}${b.seconds ? `<span class="broll-len">${brollTime(Number(b.seconds))}</span>` : b.kind === "photo" ? '<span class="broll-len">Photo</span>' : ""}</span>
+        <b>${escapeHtml(b.title || b.file_name)}</b>
+        <span class="meta">${escapeHtml([client === "all" && name(b.client_id), b.status === "new" ? "Being sorted…" : b.status === "failed" ? "Couldn't be read. Open it in Drive" : b.clip_group].filter(Boolean).join(" · "))}</span></button>`).join("")}</div>
+      ${found.length > BROLL.show ? `<div style="text-align:center;margin-top:16px"><button id="brollMore">Show more (${found.length - BROLL.show})</button></div>` : ""}`
+      : `<div class="empty">${mine.length ? "No clips match that." : !BROLL.folders.length ? "No client has a B-roll folder yet." : client !== "all" && !folder ? "This client doesn't have a B-roll folder yet." : "No B-roll yet. Clips dropped in the Google Drive folder show up here, tagged."}</div>`;
+    grid.querySelectorAll("[data-broll]").forEach(el => el.onclick = () => openBroll(el.dataset.broll));
+    const more = grid.querySelector("#brollMore"); if (more) more.onclick = () => { BROLL.show += 60; draw(); };
+    brollStills(grid);
+  };
+  root.querySelector("#brollQ").oninput = e => { BROLL.q = e.target.value; BROLL.show = 60; draw(); };
+  root.querySelectorAll("[data-bclient]").forEach(el => el.onclick = () => { Object.assign(BROLL, { client: el.dataset.bclient, group: "", show: 60 }); renderBroll(root, opts); });
+  root.querySelectorAll("[data-bgroup]").forEach(el => el.onclick = () => { Object.assign(BROLL, { group: el.dataset.bgroup, show: 60 }); renderBroll(root, opts); });
+  draw();
+}
+const BROLL_STILLS = {};   // path -> signed link, so typing in the search doesn't ask again
+async function brollStills(root) {
+  const imgs = [...root.querySelectorAll("img[data-still]")], need = [...new Set(imgs.map(i => i.dataset.still))].filter(p => !BROLL_STILLS[p]);
+  if (need.length) {
+    const { data } = await sbClient.storage.from("broll").createSignedUrls(need, 21600);
+    (data || []).forEach((d, i) => { if (d && d.signedUrl) BROLL_STILLS[need[i]] = d.signedUrl; });
+  }
+  imgs.forEach(i => { i.onerror = () => i.remove(); if (BROLL_STILLS[i.dataset.still]) i.src = BROLL_STILLS[i.dataset.still]; });
+}
+function openBroll(id) {
+  const b = BROLL.clips.find(x => x.id === id); if (!b) return;
+  const box = openModal(`<h2>${escapeHtml(b.title || b.file_name)}</h2>
+    <div class="modal-meta">${escapeHtml([(BROLL.folders.find(f => f.client_id === b.client_id) || {}).client_name, b.clip_group, b.seconds && brollTime(Number(b.seconds)), b.source === "card" && "Filmed for a video"].filter(Boolean).join(" · "))}</div>
+    ${b.thumb_path ? `<img class="broll-big" alt="" data-still="${escapeHtml(b.thumb_path)}">` : ""}
+    ${b.description ? `<p style="line-height:1.55">${escapeHtml(b.description)}</p>` : ""}
+    ${(b.moments || []).length ? `<h3 style="font-size:1rem;margin:14px 0 6px">Parts worth using</h3>${b.moments.map(m => `<div class="broll-part"><b>${brollTime(m.from)} to ${brollTime(m.to)}</b> ${escapeHtml(m.what)}</div>`).join("")}<div class="meta">Times are close, not exact.</div>` : ""}
+    ${(b.tags || []).length ? `<div class="broll-tags">${b.tags.map(t => `<span>${escapeHtml(t)}</span>`).join("")}</div>` : ""}
+    <div class="meta" style="overflow-wrap:anywhere">File: ${escapeHtml(b.file_name)}</div>
+    <div class="modal-actions"><a class="btn primary" href="${escapeHtml(brollDrive(b))}" target="_blank" rel="noopener">Watch or download in Google Drive</a><button onclick="closeVideoModal()">Close</button></div>`);
+  brollStills(box);
+}
+
 // Minimal dependency-free multi-series line chart, rendered as inline SVG.
 // series: [{ name, color, points: [{x: 'label', y: number}, ...] }]
 function drawLineChart(container, series, opts) {

@@ -40,6 +40,7 @@
     <div class="page-head"><h1>To Film</h1><p>Everything to film this month, on one page. Film one group at a time and you'll be done in about 2 hours.</p></div>
     <div id="filmTips"></div>
     <div id="filmProgress"></div>
+    <div id="brollDrop"></div>
     <div data-panel="film">
       <p class="meta panel-help" style="margin:8px 0 12px">On each card: read how to film it, film it, then tap <b>Upload footage</b> on that card and <b>Video has been filmed</b>.</p>
       <div id="listToFilm"></div>
@@ -205,8 +206,19 @@ async function loadVideos() {
   const clips = ids.length ? await sbClient.from("social_footage").select("*").eq("kind", "raw").in("video_id", ids) : { data: [] };
   CLIPS = {};
   (clips.error ? [] : clips.data || []).forEach(f => { (CLIPS[f.video_id] = CLIPS[f.video_id] || []).push(f); });
-  await Promise.all([loadClientCarousels(), loadIdeas()]);
+  await Promise.all([loadClientCarousels(), loadIdeas(), loadBrollDrop()]);
   renderAll();
+}
+
+// Their B-roll library in Google Drive (Tait, 2026-12-28: "the client can
+// drop in B-roll at any time on the drive"; migration 052). Shown only once
+// their folder is set up.
+async function loadBrollDrop() {
+  const { data, error } = await sbClient.rpc("social_client_broll_folder", { p_client: CLIENT.id });
+  const url = !error && typeof data === "string" && /^https:\/\//.test(data) ? data : "";
+  document.getElementById("brollDrop").innerHTML = url ? `<div class="card broll-drop"><div><b>Got extra B-roll? Drop it in any time.</b>
+      <div class="meta">Short clips of you working, your place or your products. Put them in your Google Drive folder and we'll sort them.</div></div>
+      <a class="btn" href="${escapeHtml(url)}" target="_blank" rel="noopener">Open my B-roll folder</a></div>` : "";
 }
 
 function renderAll() { renderOperatorBanner(); renderVideos(); renderPost(); renderCalendar(); renderDump(); renderNav(); }

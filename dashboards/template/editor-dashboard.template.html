@@ -22,6 +22,7 @@
   <div class="nav-item active" data-view="queue">To Do</div>
   <div class="nav-item" data-view="calendar">Calendar</div>
   <div class="nav-item" data-view="carousels">Carousels</div>
+  <div class="nav-item" data-view="broll">B-roll</div>
 </nav>
 
 <main class="main">
@@ -38,6 +39,11 @@
 
   <!-- Carousels Tait gives them (migration 022): the copy, the guide, and
        where they upload the finished slides. -->
+  <section class="view" id="view-broll">
+    <div class="page-head"><div><h1>B-roll</h1><p>Clips you can use in your edits, from every client. Search for what you need, then open it in Google Drive.</p></div></div>
+    <div id="brollBody"></div>
+  </section>
+
   <section class="view" id="view-carousels">
     <div class="page-head"><h1>Carousels</h1><p>Each carousel Tait gives you: the words for every slide, what photo to find, and where to upload the finished slides.</p></div>
     <div class="card"><div class="row"><div class="left"><b>Carousel guide</b><div class="meta">How they should look, where to find the photos, and the steps. Read it before your first one.</div></div>
@@ -677,6 +683,7 @@ function showPasswordSetup() {
     view.classList.remove("active"); view.innerHTML = "";
     initRouter("queue");
     await loadData();
+    loadBroll().then(() => renderBroll(document.getElementById("brollBody")));
     await loadCarousels();
     startEditorTour();
   };
@@ -717,6 +724,7 @@ initAuthGate({
     if (needsPassword) return showPasswordSetup();
     initRouter("queue");
     await loadData();
+    loadBroll().then(() => renderBroll(document.getElementById("brollBody")));
     await loadCarousels();
     if (q.get("tour") === "1" || (ROLE === "editor" && q.get("setup") === "1")) startEditorTour();
   },
