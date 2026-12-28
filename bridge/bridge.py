@@ -2442,7 +2442,7 @@ def main(argv=None):
             out = {"client": c, "title": v["title"], "type": v.get("content_type") or "video", "idea": v.get("concept"), "format": eb.get("format"), "why": eb.get("why"), "example_url": eb.get("exampleUrl"),
                    "filmed_by": v.get("filmed_by"), "status": v["status"],
                    "timeline": timeline(v["post_date"]) if v.get("post_date") else None,
-                   "tait_send_back_notes": eb.get("scriptNotes") or [], "client_requested_changes": v.get("note"),
+                   "tait_send_back_notes": eb.get("scriptNotes") or [], "client_requested_changes": v.get("note"), "client_wants_new_hook": eb.get("hookRequest"),
                    "current": {k: v.get(k) for k in (("concept", "hook_options", "caption") if v.get("content_type") == "linkedin_post"
                                                     else ("hook", "outline", "body", "camera_questions", "filming_instructions"))}}
             print(json.dumps(out, indent=2, default=str))

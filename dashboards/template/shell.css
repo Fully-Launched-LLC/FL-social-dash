@@ -1238,3 +1238,19 @@ html body.glass .welcome .steps:empty { display:none; }
 .dump-row .idea-body { white-space:pre-wrap; }
 @media (max-width:860px) { .idea-grid { grid-template-columns:1fr; } }
 @media (max-width:760px) { .sidebar .nav-item { margin:0 2px 4px 0; padding:8px 10px; font-size:13px; gap:6px; } }
+
+/* To Film cards: the question first, then View script (Tait, 2026-12-28). */
+.q-first { margin:2px 0 14px; }
+.q-kicker { font-size:0.75rem; font-weight:600; color:#dcc7a1; margin-bottom:4px; }
+.q-text { font-size:1.3rem; font-weight:600; line-height:1.35; white-space:pre-wrap; overflow-wrap:anywhere; }
+.q-note { font-size:0.92rem; line-height:1.5; margin-top:6px; opacity:.8; }
+.script-box { margin:12px 0 4px; }
+.script-box > summary { display:inline-block; cursor:pointer; list-style:none; padding:8px 16px; border-radius:999px; border:1px solid rgba(220,199,161,.6); font-size:0.88rem; font-weight:600; }
+.script-box > summary::-webkit-details-marker { display:none; }
+.script-box > summary:focus-visible { outline:2px solid #C4AB82; outline-offset:2px; }
+.script-box [data-script] { margin-top:12px; padding:14px 16px; border-radius:14px; background:rgba(255,255,255,.06); }
+.script-hook { margin:0 0 10px; font-size:1.02rem; line-height:1.5; }
+.script-rest { white-space:pre-wrap; font-size:0.94rem; line-height:1.6; }
+.hook-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+.hook-ask label { display:block; font-size:0.85rem; margin-top:12px; }
+.hook-ask textarea { width:100%; margin-top:4px; font:inherit; font-size:0.92rem; }

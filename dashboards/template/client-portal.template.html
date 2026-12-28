@@ -24,7 +24,7 @@
   <div class="nav-item active" data-view="film" data-label="To Film">To Film<span class="n" id="navFilmN" title="Videos to film">0</span></div>
   <div class="nav-item" data-view="review" data-label="To Review">To Review<span class="n" id="navReviewN" title="Videos to review">0</span></div>
   <div class="nav-item" data-view="post" data-label="Ready to Post">Ready to Post<span class="n" id="navPostN" title="Ready for you to post">0</span></div>
-  <div class="nav-item" data-view="ideas" data-label="Ideas">Ideas<span class="n" id="navIdeasN" title="Ideas and videos you sent that we're working on">0</span></div>
+  <div class="nav-item" data-view="ideas" data-label="Submit Ideas">Submit Ideas<span class="n" id="navIdeasN" title="Ideas and videos you sent that we're working on">0</span></div>
   <div class="nav-item" data-view="calendar" data-label="Content Calendar">Content Calendar<span class="n" id="navCalN" title="Posts in the next 7 days">0</span></div>
   <div class="nav-item" data-view="documents" id="docsNav" style="display:none">Documents</div>
 </nav>
@@ -66,7 +66,7 @@
        video you filmed with a note. Both go to the AI team (social_ideas,
        source 'client'; social_client_random_video with editor_brief.clientNote). -->
   <section class="view" id="view-ideas">
-    <div class="page-head"><h1>Ideas</h1><p>Have an idea, or filmed something on your own? Send it here and we'll make it part of your plan.</p></div>
+    <div class="page-head"><h1>Submit Ideas</h1><p>Have an idea, or filmed something on your own? Send it here and we'll make it part of your plan.</p></div>
     <div class="idea-grid">
       <div class="card idea-box" id="ideaForm">
         <h3>Write an idea</h3>
@@ -479,7 +479,7 @@ function cardFacts(video, fb) {
 }
 
 // What the client sees on a video, by stage. Before filming: film-by date
-// (if they film it), hook, script, outline, how to film it. At final
+// (if they film it), the question first, View script, how to film it. At final
 // approval: the video and both captions (read-only — changes go through
 // "Request changes").
 function clientCardBody(video) {
@@ -492,21 +492,20 @@ function clientCardBody(video) {
   const clips = CLIPS[video.id] || [];
   const kind = cardKind(video), eventDate = (video.editorBrief || {}).eventDate || video.dueToFilm;
   return `
+    ${isIdea ? questionFirst(video, kind, weFilmIt) : ""}
     ${cardFacts(video, fb)}
     ${isRandomVideo(video) ? noteHtml(video) : ""}
     ${clientFilmsIt && video.dueToFilm && kind !== "event" ? `<div class="meta" style="margin-bottom:6px">Film by <b>${escapeHtml(niceDate(video.dueToFilm))}</b></div>` : ""}
     ${weFilmIt && video.dueToFilm ? `<div class="meta" style="margin-bottom:6px">We film this with you by <b>${escapeHtml(niceDate(video.dueToFilm))}</b></div>` : ""}
-    ${/* Tait, 2026-12-11: how to film it, the question, the hooks, the outline, then the script (only if needed). */""}
     ${clientFilmsIt && kind === "event" && eventDate ? `<div class="film-when">Film it on <b>${escapeHtml(niceDate(eventDate))}</b>, when it happens.</div>` : ""}
     ${clientFilmsIt ? fieldRow("How to film it", video.filmingDirection) : ""}
     ${clientFilmsIt ? shotListHtml(video, kind) : ""}
     ${clientFilmsIt && kind === "broll" ? fieldRow("Words on screen", video.onScreenCaption) : ""}
     ${weFilmIt ? fieldRow("How we'll make it", video.filmingDirection) : ""}
-    ${isIdea ? fieldRow(`${/\n/.test((video.cameraQuestions || "").trim()) ? "Questions" : "Question"} to ${clientFilmsIt ? "answer" : "ask"} on camera`, video.cameraQuestions) : ""}
-    ${isIdea ? hookPicker(video) : ""}
+    ${isIdea && NO_QUESTION.includes(kind) && !video.onScreenCaption && !video.body ? fieldRow("Hook", bestHook(video)) : ""}
     ${isIdea ? exampleBlock(video) : ""}
-    ${isIdea ? fieldRow("Outline", video.outline) : ""}
-    ${isIdea ? fieldRow(`Script <span class="script-note" style="text-transform:none;font-weight:400">(only if needed: just talking naturally will look a lot better)</span>`, video.body) : ""}
+    ${isIdea && NO_QUESTION.includes(kind) ? scriptBox(video) : ""}
+    ${/* An older card with neither a question nor a script: its outline is all there is. */ isIdea && !video.cameraQuestions && !video.body ? fieldRow("Outline", video.outline) : ""}
     ${isIdea ? `<div class="clip-list" style="margin-top:10px">${clips.length ? `<div class="meta"><b>Footage on this card (${clips.length})</b></div>${clips.map(c => `<div class="meta">✓ ${escapeHtml(c.name)}</div>`).join("")}` : `<div class="meta">${weFilmIt ? "The videographer uploads the clips here." : kind === "photos" ? "When you've taken them, upload the photos here." : "When it's filmed, upload the clips here."}</div>`}<div class="meta upload-msg"></div></div>` : ""}
     ${final ? fieldRow("On-screen caption", video.onScreenCaption) + fieldRow("Caption", video.caption) : ""}
     <div class="actions" style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
@@ -520,13 +519,77 @@ function clientCardBody(video) {
     </div>`;
 }
 
-// Tait, 2026-12-11: question cards carry three hooks, best first; the
-// person filming picks one. One hook (or none) shows as before.
-function hookPicker(video) {
-  const hooks = (video.hookOptions || []).filter(Boolean);
-  if (hooks.length < 2) return fieldRow("Hook", video.hook);
-  return `<div style="margin:10px 0 4px"><b style="display:block;font-size:0.72rem;text-transform:uppercase;color:var(--sub);margin-bottom:3px">${hooks.length} hooks, best first: pick the one you like</b>
-    <ol class="hook-list" style="margin:0;padding-left:20px;font-size:0.92rem;line-height:1.5">${hooks.map(h => `<li style="margin-bottom:4px">${escapeHtml(h)}</li>`).join("")}</ol></div>`;
+// The question comes first (Tait, 2026-12-28: "the first thing i want them
+// to see is the question to answer and then if they want to they can click
+// view a good script with a hook at the start in bold"). B-roll and photo
+// cards have no question. The outline isn't shown any more.
+const NO_QUESTION = ["broll", "photos"];
+function questionFirst(video, kind, weFilmIt) {
+  if (NO_QUESTION.includes(kind)) return "";
+  const q = String(video.cameraQuestions || "").trim(), many = /\n/.test(q);
+  if (!q) return scriptBox(video, true);   // nothing to answer: the script is the card
+  return `<div class="q-first"><div class="q-kicker">${weFilmIt ? `The question${many ? "s" : ""} we'll ask you` : `Answer ${many ? "these questions" : "this question"}`}</div>
+    <div class="q-text">${escapeHtml(q)}</div>
+    <div class="q-note">Just answer ${many ? "them" : "it"} the way you'd say it to a friend. No need to memorize anything.</div>
+    ${scriptBox(video)}</div>`;
+}
+// View script: the best hook in bold, then the script. "Different hook"
+// goes through the others we wrote for this card; after the last one (or
+// when there's only one) they can ask us for a new one (migration 050).
+function scriptBox(video, open) {
+  if (!video.body && (!bestHook(video) || NO_QUESTION.includes(cardKind(video)))) return "";
+  return `<details class="script-box"${open ? " open" : ""}><summary>${video.body ? "View script" : "View a good first line"}</summary><div data-script>${scriptHtml(video)}</div></details>`;
+}
+// This visit: the hooks they've looked at, and the cards where that's all of them.
+const HOOKS_SEEN = {}, HOOKS_DONE = {};
+function scriptHtml(video) {
+  const hooks = cardHooks(video), hook = bestHook(video), asked = hookRequest(video), rest = scriptAfterHook(video);
+  const canAsk = !asked && (hooks.length < 2 || HOOKS_DONE[video.id]);
+  return `${hook ? `<p class="script-hook"><b>${escapeHtml(hook)}</b></p>` : ""}${rest ? `<div class="script-rest">${escapeHtml(rest)}</div>` : ""}
+    ${hook ? `<div class="hook-row">${hooks.length > 1 ? `<button type="button" data-hook-next>Different hook</button><span class="meta">Hook ${hooks.indexOf(hook) + 1} of ${hooks.length}</span>` : ""}
+      ${canAsk ? `<button type="button" data-hook-ask>Ask us for a new hook</button>` : ""}
+      ${asked ? `<span class="meta">✓ We're writing you a new hook. It'll show up here.</span>` : ""}</div>
+    <div class="hook-ask" data-hook-form></div>
+    <div class="meta" data-hook-msg role="status"></div>` : ""}`;
+}
+async function saveHook(video, hook, note) {
+  let r;
+  if (IS_OPERATOR) {
+    const patch = hook ? { hook } : { editor_brief: { ...(video.editorBrief || {}), hookRequest: { note: note || "", at: new Date().toISOString(), seen: cardHooks(video) } } };
+    r = await sbClient.from("social_videos").update(patch).eq("id", video.id).select("*").single();
+  } else r = await sbClient.rpc("social_client_video_hook", { p_video_id: video.id, p_hook: hook || null, p_note: note || null });
+  if (r.error) return r.error.message || "Something went wrong.";
+  const fresh = videoFromRow(r.data);
+  video.hook = fresh.hook; video.editorBrief = fresh.editorBrief;
+  return "";
+}
+function wireScript(root, video) {
+  const box = root.querySelector("[data-script]");
+  if (!box) return;
+  const q = s => box.querySelector(s), again = msg => { box.innerHTML = scriptHtml(video); wireScript(root, video); if (msg) q("[data-hook-msg]").textContent = msg; };
+  if (q("[data-hook-next]")) q("[data-hook-next]").onclick = async e => {
+    const hooks = cardHooks(video), at = (hooks.indexOf(bestHook(video)) + 1) % hooks.length;
+    (HOOKS_SEEN[video.id] || (HOOKS_SEEN[video.id] = new Set([bestHook(video)]))).add(hooks[at]);
+    if (HOOKS_SEEN[video.id].size >= hooks.length) HOOKS_DONE[video.id] = true;
+    e.target.disabled = true;
+    const err = await saveHook(video, hooks[at]);
+    if (err) video.hook = hooks[at];   // still show it to them
+    again(err ? "Your pick didn't save, but you can still film with this hook." : "");
+    if (q("[data-hook-next]")) q("[data-hook-next]").focus();
+  };
+  if (q("[data-hook-ask]")) q("[data-hook-ask]").onclick = () => {
+    const form = q("[data-hook-form]");   // the box is only there once they ask
+    form.innerHTML = `<label>What would you like instead? (optional)<textarea rows="2" placeholder="Shorter, funnier, less salesy…"></textarea></label>
+      <div class="hook-row"><button type="button" class="primary" data-hook-send>Send</button><button type="button" data-hook-cancel>Cancel</button></div>`;
+    form.querySelector("textarea").focus();
+    q("[data-hook-cancel]").onclick = () => { form.innerHTML = ""; };
+    q("[data-hook-send]").onclick = async e => {
+      e.target.disabled = true;
+      const err = await saveHook(video, null, form.querySelector("textarea").value.trim());
+      if (err) { e.target.disabled = false; q("[data-hook-msg]").textContent = "That didn't send: " + err; return; }
+      again();
+    };
+  };
 }
 // B-roll and photo cards (Tait, 2026-12-17): a numbered list of 5 to 7
 // clips (or photos), simple enough for someone else to film them doing it.
@@ -543,6 +606,7 @@ function shotListHtml(video, kind) {
 // Actions that need a note open a small section right in the card instead
 // of a browser prompt.
 function wireActions(root, video) {
+  wireScript(root, video);
   const actions = root.querySelector(".actions"), noteBox = root.querySelector(".note-box");
   const review = root.querySelector("[data-review]");
   if (review) review.onclick = () => openClientReview(video);
@@ -740,6 +804,9 @@ function videoCard(video) {
   const card = document.createElement("div");
   card.className = "card";
   card.innerHTML = `<b class="video-card" style="display:inline-block;margin-bottom:8px;font-family:var(--font-serif);font-weight:400;font-size:1.05rem" data-open>${escapeHtml(video.title || "(untitled)")}</b>` + clientCardBody(video);
+  // Many cards are titled with their question: don't say it twice.
+  const q = card.querySelector(".q-text"), same = t => String(t || "").trim().toLowerCase();
+  if (q && same(q.textContent) === same(video.title)) card.querySelector("[data-open]").style.display = "none";
   card.querySelector("[data-open]").onclick = () => openClientVideoModal(video.id);
   wireActions(card, video);
   if (IS_OPERATOR) {
@@ -1347,7 +1414,7 @@ function openCalendarVideo(videoId) {
   const box = openModal(`<h2>${escapeHtml(video.title || "(untitled)")}</h2>
     ${cardFacts(video, filmedBy(video))}
     ${processHtml(video)}
-    ${isLinkedInPost(video) ? fieldRow("The idea", video.concept) : fieldRow("Hook", video.hook)}
+    ${isLinkedInPost(video) ? fieldRow("The idea", video.concept) : !NO_QUESTION.includes(cardKind(video)) && video.cameraQuestions ? fieldRow("The question", video.cameraQuestions) : fieldRow("Hook", bestHook(video))}
     ${nextStepHtml(video)}
     <div class="modal-actions">${act ? `<button class="primary" data-do>${{ film: "Go to To Film", review: "Go to To Review", post: "Go to Ready to Post" }[act.tab]}</button>` : ""}${hasFileToWatch(video) ? `<button class="${act ? "" : "primary"}" data-watch>Watch the video</button>` : ""}${IS_OPERATOR ? `<button data-op-edit>Edit</button>` : ""}<button data-close>Close</button></div>`);
   box.querySelector("[data-close]").onclick = closeVideoModal;
@@ -1533,7 +1600,7 @@ const TOUR = [
   { go: () => tourGo("film"), el: () => tourGroup("broll"),
     title: "B-roll", html: () => "Short clips of you at work. The list at the top has every clip and photo for the month in one place: tick each one off as you get it. Each card also lists its own 5 to 7 clips. Have someone film you doing them. We add the words on screen." },
   { go: () => tourGo("film"), el: () => tourCard(),
-    title: "Each card is one video", html: () => "Each card tells you how to film it and the question to answer. Then:<ul class=\"tour-list\"><li><b>Hook</b>: the first line, the one that makes people stop scrolling.</li><li><b>Outline</b>: the main points, in order.</li><li><b>Script</b>: word for word, only if you need it.</li></ul>Film it your way: read the script, talk through the outline, or just answer the question." },
+    title: "Each card is one video", html: () => "Each card starts with <b>the question to answer</b>. Just answer it the way you'd say it to a friend.<br><br>Want help with the words? Click <b>View script</b>. The first line, in bold, is the hook: the one that makes people stop scrolling. Don't love it? Ask for a different one." },
   { go: () => tourGo("film"), el: () => tourUpload(tourCard()),
     title: "Upload on each card", html: () => "Every video has its own <b>Upload footage</b> button. Put that video's clips there, so our editor gets the right clips for the right video. Then tap <b>Video has been filmed</b>." },
   { go: () => tourGo("review"), el: () => document.querySelector('.nav-item[data-view="review"]'),
@@ -1565,7 +1632,7 @@ const TOUR = [
   { go: () => tourGo("post"), el: () => document.querySelector('.nav-item[data-view="post"]'),
     title: "Ready to Post", html: () => "Your approved videos, ready for you to post. Each one has the video to download, captions to pick from, and how to post it. When it's up, tap <b>Mark posted</b>." },
   { go: () => tourGo("ideas"), el: () => document.querySelector('.nav-item[data-view="ideas"]'),
-    title: "Ideas", html: () => "Got an idea? Write it here, and add the video that inspired it if there is one. We'll put it in next month's plan.<br><br>Filmed something on your own? Drop it here with a note, like the day you'd love it posted." },
+    title: "Submit Ideas", html: () => "Got an idea? Write it here, and add the video that inspired it if there is one. We'll put it in next month's plan.<br><br>Filmed something on your own? Drop it here with a note, like the day you'd love it posted." },
   { go: () => tourGo("calendar"), el: () => document.querySelector('.nav-item[data-view="calendar"]'),
     title: "Content Calendar", html: () => "Every video on the day it posts. Red means it needs you this week. Click one to see where it's at and what's next." },
 ];

@@ -1078,8 +1078,18 @@ saves them with `bridge.py idea pack --file <json>` (checked: 3 hooks with
 structure, outline, script, no em dashes). Tait edits any part in the
 idea's Edit form. On approve the card gets hook = #1, `hook_options` = all
 three, the outline numbered, the script as `body`, the question as camera
-questions; the client's card lists the three hooks, best first, and the
-person filming picks one.
+questions. **What the client sees on a To Film card** (Tait, 2026-12-28):
+the question first ("Just answer it the way you'd say it to a friend. No
+need to memorize anything."), then **View script** (closed): only the best
+hook, in bold, then the script. No outline. **Different hook** goes through
+`hook_options` and saves their pick as `hook`; after the last one, **Ask us
+for a new hook** saves `editor_brief.hookRequest` `{ note, at, seen }`
+(migration 050, `social_client_video_hook`). It counts as answered once the
+card has a hook that isn't in `seen` (`hookRequest()` in shell.js). Tait
+sees "Wants a new hook" on the pipeline card and writes it there; Claude
+answers one with `bridge.py card put` (`hook`, and `hooks` with the new one
+first), after Tait's OK. B-roll and photo cards have no question.
+The tab "Ideas" is called **Submit Ideas** in the portal.
 
 **The local topic finder** (Tait, 2026-11-30: "I need a better way to find
 good topics that Grad Gig can talk about"; "do all of that"). Generic niche

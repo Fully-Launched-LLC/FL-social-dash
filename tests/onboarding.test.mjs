@@ -298,7 +298,7 @@ for (let k = 0; k < 19; k++) {
 }
 const REVIEW_STEPS = ["2. Watch it", "3. Pause where you want a change", "4. Check the playhead", "5. Type it", "6. Add comment", "7. Whole video", "8. Send", "9. Or approve", "Your comments"];
 chk("it walks To Film (its groups, a card, uploading), To Review, the 9 review steps one by one, opting out, Ready to Post, Ideas, Content Calendar (no Documents, no footage folder)",
-  seen.join("|") === ["To Film", "Talking heads", "Each card is one video", "Upload on each card", "To Review", "1. Open a video", ...REVIEW_STEPS, "Or skip reviewing", "Ready to Post", "Ideas", "Content Calendar"].join("|"), seen);
+  seen.join("|") === ["To Film", "Talking heads", "Each card is one video", "Upload on each card", "To Review", "1. Open a video", ...REVIEW_STEPS, "Or skip reviewing", "Ready to Post", "Submit Ideas", "Content Calendar"].join("|"), seen);
 const pw = practice["2. Watch it"] || {};
 chk("no finished video yet: the review steps run in a practice window that plays a real sample video, with one sample comment",
   pw.title === "Practice: review a video" && /\/assets\/sample\/practice-video\.mp4$/.test(pw.src) && pw.comments === 1 && pw.del === 1, practice);
@@ -308,9 +308,9 @@ chk("…each step says one thing, in Tait's words",
   && /box on the right/.test(text["5. Type it"]) && /Don't click Send yet/.test(text["6. Add comment"]) && /like the music/.test(text["7. Whole video"])
   && /Send changes to the editor/.test(text["8. Send"]) && /Approve video/.test(text["9. Or approve"]) && /Click a video under/.test(text["1. Open a video"]), text);
 chk("…and the practice window saves nothing", (await db.query("select count(*)::int n from social_video_comments")).rows[0].n === 0);
-chk("…opening each tab as it goes", onPage["To Film"] === "view-film" && onPage["To Review"] === "view-review" && onPage["Ready to Post"] === "view-post" && onPage["Ideas"] === "view-ideas" && onPage["Content Calendar"] === "view-calendar", onPage);
-chk("…explains the hook, outline and script, uploading on each card, and filming it their way",
-  /Hook.*Outline.*Script/s.test(text["Each card is one video"]) && /script.*outline.*question/is.test(text["Each card is one video"]) && /Upload footage/.test(text["Upload on each card"]));
+chk("…opening each tab as it goes", onPage["To Film"] === "view-film" && onPage["To Review"] === "view-review" && onPage["Ready to Post"] === "view-post" && onPage["Submit Ideas"] === "view-ideas" && onPage["Content Calendar"] === "view-calendar", onPage);
+chk("…explains the question, View script and its hook, and uploading on each card",
+  /question to answer.*View script.*hook/s.test(text["Each card is one video"]) && !/outline/i.test(text["Each card is one video"]) && /Upload footage/.test(text["Upload on each card"]));
 chk("then: bookmark social.fullylaunched.com (this site) to come back and sign in", tc().textContent.includes("Bookmark this page") && tc().textContent.includes("fl.test") && /email and the password/.test(tc().textContent));
 tc().querySelector("[data-tour-done]").click();
 chk("Got it closes it, back on To Film", !tc() && !tp.d.getElementById("tourVeil") && !tp.d.getElementById("tourSpot") && tp.d.querySelector(".view.active").id === "view-film");

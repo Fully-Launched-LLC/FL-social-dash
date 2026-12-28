@@ -62,7 +62,7 @@ for (let k = 0; k < 20 && tc() && tc().querySelector("[data-tour-next]"); k++) {
 }
 const RV = ["2. Watch it", "3. Pause where you want a change", "4. Check the playhead", "5. Type it", "6. Add comment", "7. Whole video", "8. Send", "9. Or approve", "Your comments"];
 chk("the walkthrough: To Film, To Review, open the video, the review steps inside the real window, opting out, Ready to Post, Ideas, the calendar (no filming steps: nothing to film)",
-  seen.join("|") === ["To Film", "To Review", "1. Open a video", ...RV, "Or skip reviewing", "Ready to Post", "Ideas", "Content Calendar"].join("|"), seen);
+  seen.join("|") === ["To Film", "To Review", "1. Open a video", ...RV, "Or skip reviewing", "Ready to Post", "Submit Ideas", "Content Calendar"].join("|"), seen);
 chk("the review steps happen inside the real review window, and it closes after", RV.every(h => review[h])
   && !review["1. Open a video"] && !review["Or skip reviewing"] && !review["Content Calendar"], review);
 chk("it explains a comment at a moment and on the whole video", /pinned there/.test(text["4. Check the playhead"]) && /Whole video/.test(text["7. Whole video"]));

@@ -37,7 +37,7 @@ const plus = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 // The tab (since 2026-12-17 the Ideas tab, for every client; portal-tabs.test.mjs).
 const cp = await openPage("clients/portal.html", CL, "https://fl.test/clients/matteo-warren");
 const nav = cp.d.querySelector('.nav-item[data-view="ideas"]');
-chk("Matteo's portal has the Ideas tab", nav && nav.style.display !== "none" && nav.dataset.label === "Ideas");
+chk("Matteo's portal has the Ideas tab", nav && nav.style.display !== "none" && nav.dataset.label === "Submit Ideas");
 chk("…fourth of the five tabs", Array.from(cp.d.querySelectorAll(".nav-item")).filter(n => n.style.display !== "none").map(n => n.dataset.view).join() === "film,review,post,ideas,calendar");
 chk("…and no separate Random Video Dump tab", !cp.d.querySelector('.nav-item[data-view="dump"]') && !cp.d.getElementById("view-dump"));
 chk("…a drop zone that takes videos, and the Write an idea form", cp.d.querySelector("#view-ideas #dumpDrop.dropzone") && cp.d.getElementById("dumpFile").accept === "video/*" && !!cp.d.getElementById("ideaText"));
