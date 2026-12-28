@@ -1551,6 +1551,18 @@ credited on the slide). Guides render Markdown images
 (`![caption](/assets/… or https://…)`, side by side when on consecutive
 lines) and `[label](https://…)` links (`mdToHtml` in shell.js).
 
+## Performance (migration 051)
+
+Tait, 2026-12-28: a monthly **Performance** tab on the operator dashboard,
+operators only. One `social_performance` row per client per month, typed in
+by hand: views, likes, comments, shares, saves, new followers, sales (plus a
+note) and the top 3 videos. Boxes save when you leave them; an empty box is
+left out. **Write it for me** writes the summary from the numbers (plain
+code, no AI). **Preview the email** shows the exact email from
+`api/send-performance.js`; Tait sends himself a test or sends it to the
+client. **Nothing is automated:** no scheduled emails and no numbers pulled
+in, until he asks.
+
 ## Adding a client
 
 Operator dashboard → Clients → "+ New client": client name, portal address,
